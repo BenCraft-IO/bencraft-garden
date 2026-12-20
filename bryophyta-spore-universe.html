@@ -10,30 +10,31 @@
     font-family:ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:#dff5e4}
   #scene{position:fixed;inset:0;touch-action:none;cursor:grab}
   #scene:active{cursor:grabbing}
-  .hud{position:fixed;left:0;right:0;top:0;padding:22px 20px 0;text-align:center;pointer-events:none;z-index:2}
-  .hud h1{font-size:clamp(22px,5vw,40px);font-weight:700;letter-spacing:.04em;
+  .hud{position:fixed;left:0;right:0;top:0;padding:14px 16px 0;text-align:center;pointer-events:none;z-index:2}
+  .hud h1{font-size:clamp(19px,4.6vw,32px);font-weight:700;letter-spacing:.04em;
     text-shadow:0 0 24px rgba(80,255,160,.45)}
-  .hud p{margin-top:6px;font-size:clamp(12px,2.6vw,15px);opacity:.75;font-style:italic}
-  .bar{position:fixed;left:0;right:0;bottom:26px;display:flex;flex-direction:column;align-items:center;gap:10px;z-index:2}
+  .hud p{margin-top:3px;font-size:clamp(11px,2.4vw,14px);opacity:.68;font-style:italic}
+  .bar{position:fixed;left:0;right:0;bottom:16px;display:flex;flex-direction:column;align-items:center;gap:7px;z-index:2;pointer-events:none}
   button{pointer-events:auto;border:1px solid rgba(140,255,190,.55);background:rgba(8,40,24,.72);
-    color:#c9ffe0;font:inherit;font-size:16px;font-weight:600;padding:13px 30px;border-radius:999px;
+    color:#c9ffe0;font:inherit;font-size:15px;font-weight:600;padding:10px 24px;border-radius:999px;
     cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 0 26px rgba(60,255,150,.28);
     transition:transform .15s,background .15s}
   button:hover{background:rgba(14,70,40,.85);transform:translateY(-1px)}
   button:active{transform:scale(.97)}
-  .hint{font-size:12px;opacity:.55}
-  .credit{position:fixed;right:14px;bottom:10px;font-size:11px;opacity:.5;z-index:2;pointer-events:none}
+  .hint{font-size:12px;opacity:.7;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+  .credit{position:fixed;right:12px;bottom:8px;font-size:11px;opacity:.5;z-index:2;pointer-events:none}
+  @media (max-height:560px){ .hud p{display:none} }
 </style>
 </head>
 <body>
-<canvas id="scene" aria-label="Thousands of glowing Bryophyta spores orbiting a green heart of light"></canvas>
+<canvas id="scene" aria-label="Glowing Bryophyta spores orbiting a green heart of light. Pinch or scroll to zoom in; time slows while zoomed."></canvas>
 <div class="hud">
   <h1>🌿 Bryophyta Spore Universe</h1>
   <p>the amphibians of the plant kingdom, written in spores</p>
 </div>
 <div class="bar">
   <button id="release" type="button">Release the spores</button>
-  <div class="hint">drag to tilt the universe</div>
+  <div class="hint" id="hint">pinch to zoom — time slows · drag to tilt</div>
 </div>
 <div class="credit">BenCraft-IO</div>
 
@@ -41,23 +42,34 @@
 "use strict";
 const canvas = document.getElementById("scene");
 const ctx = canvas.getContext("2d");
+const hintEl = document.getElementById("hint");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// 28 genus names: exactly 4 labelled spores per ring x 7 rings.
 const NAMES = ["Riccia","Marchantia","Funaria","Sphagnum","Anthoceros","Porella",
   "Pellia","Bryum","Polytrichum","Lunularia","Plagiochasma","Asterella","Reboulia",
   "Targionia","Dumortiera","Conocephalum","Notothylas","Phaeoceros","Dendroceros",
-  "Mnium","Hypnum","Barbula","Weissia","Grimmia","Tortula","Fissidens","Leucobryum"];
+  "Mnium","Hypnum","Barbula","Weissia","Grimmia","Tortula","Fissidens","Leucobryum",
+  "Andreaea"];
 const RING_COLORS = ["#7dffb0","#4be38a","#b6ff8f","#37d67a","#9fffd0","#5eead4","#a3e635"];
 
 let W=0,H=0,DPR=1,CX=0,CY=0,SCALE=1;
 let spores=[], stars=[];
 let released = reduced, releaseT = reduced ? 1 : 0;
 let yaw = 0.4, pitch = 0.55, targetYaw = 0.4, targetPitch = 0.55;
-let dragging=false, lastX=0, lastY=0, autoSpin = !reduced;
+let autoSpin = !reduced;
+
+// Zoom / pan / slow-motion state. Targets are what gestures set;
+// current values ease toward them every frame.
+let zoom=1, targetZoom=1, panX=0, panY=0, targetPanX=0, targetPanY=0;
+let timeScale=1, hintZoomed=false;
+const pointers = new Map();          // pointerId -> {x,y}
+let pinch=null, down=null, lastTap={t:0,x:0,y:0}, lastX=0, lastY=0;
 
 function rand(a,b){ return a + Math.random()*(b-a); }
 function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
 function ease(t){ return 1 - Math.pow(1-t,3); }
+function ringSpeed(ring){ return (0.55 - ring*0.055) * (ring%2 ? -1 : 1); }
 
 function build(){
   const mobile = Math.min(W,H) < 640;
@@ -69,26 +81,55 @@ function build(){
     spores.push({
       ring, radius,
       angle: rand(0,Math.PI*2),
-      speed: (0.55 - ring*0.055) * (ring%2 ? -1 : 1) * rand(0.85,1.15),
+      speed: ringSpeed(ring) * rand(0.85,1.15),
       wobble: rand(0,Math.PI*2),
-      size: rand(0.7,2.1),
+      size: rand(0.9,2.5),
       color: RING_COLORS[ring],
       // scattered start position (sphere shell)
       sx: rand(-1.25,1.25), sy: rand(-0.95,0.95), sz: rand(-0.7,0.7),
       delay: rand(0,0.45),
-      label: null
+      label: null, labelAlpha: 0
     });
   }
-  // label a sparse subset so names stay readable
-  const labelEvery = Math.floor(count/64);
-  let li = 0;
-  for(let i=0;i<count;i+=labelEvery){
-    spores[i].label = NAMES[li++ % NAMES.length];
-    spores[i].size = Math.max(spores[i].size,1.6);
+  // Labelled spores: 4 per ring at exact 90° spacing, staggered per ring,
+  // all sharing the ring's exact speed — so same-ring labels can never
+  // drift together, and cross-ring meetings are handled by collision fade.
+  for(let ring=0; ring<7; ring++){
+    for(let i=0;i<4;i++){
+      spores.push({
+        ring, radius: 0.34 + ring*0.115 + rand(-0.008,0.008),
+        angle: i*Math.PI/2 + ring*0.62,
+        speed: ringSpeed(ring),
+        wobble: rand(0,Math.PI*2),
+        size: 2.5,
+        color: RING_COLORS[ring],
+        sx: rand(-1.25,1.25), sy: rand(-0.95,0.95), sz: rand(-0.7,0.7),
+        delay: rand(0,0.3),
+        label: NAMES[ring*4 + i], labelAlpha: 0
+      });
+    }
   }
   stars = Array.from({length: mobile?90:160},()=>({
     x:Math.random(), y:Math.random(), r:rand(0.4,1.4), tw:rand(0,Math.PI*2)
   }));
+}
+
+function clampPan(){
+  const mx = Math.max(0,targetZoom-1)*W*0.55;
+  const my = Math.max(0,targetZoom-1)*H*0.55;
+  targetPanX = clamp(targetPanX,-mx,mx);
+  targetPanY = clamp(targetPanY,-my,my);
+}
+function resetView(){ targetZoom=1; targetPanX=0; targetPanY=0; }
+function zoomAt(x,y,nz){
+  nz = clamp(nz,1,4);
+  // scene point currently under (x,y) must stay under (x,y)
+  const sx = CX + (x-CX-targetPanX)/targetZoom;
+  const sy = CY + (y-CY-targetPanY)/targetZoom;
+  targetZoom = nz;
+  targetPanX = x - CX - (sx-CX)*nz;
+  targetPanY = y - CY - (sy-CY)*nz;
+  if(nz===1){ targetPanX=0; targetPanY=0; } else clampPan();
 }
 
 function resize(){
@@ -96,8 +137,9 @@ function resize(){
   W = innerWidth; H = innerHeight;
   canvas.width = W*DPR; canvas.height = H*DPR;
   canvas.style.width = W+"px"; canvas.style.height = H+"px";
-  CX = W/2; CY = H*0.52;
-  SCALE = Math.min(W,H)*0.46;
+  CX = W/2; CY = H*0.5;
+  SCALE = Math.min(W,H)*0.50;              // outer ring just fills the viewport
+  clampPan();
   if(!spores.length) build();
 }
 addEventListener("resize", resize);
@@ -109,17 +151,75 @@ document.getElementById("release").addEventListener("click", (e)=>{
   setTimeout(()=>{ e.target.textContent = "Release the spores again"; releaseT = Math.min(releaseT,0); }, 2600);
 });
 
+// --- gestures: 1 pointer tilts (or pans when zoomed), 2 pointers pinch ---
 canvas.addEventListener("pointerdown", e=>{
-  dragging=true; lastX=e.clientX; lastY=e.clientY; autoSpin=false;
-  canvas.setPointerCapture(e.pointerId);
+  try{ canvas.setPointerCapture(e.pointerId); }catch(_){}
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  autoSpin=false;
+  if(pointers.size===1){
+    lastX=e.clientX; lastY=e.clientY;
+    down={t:performance.now(),x:e.clientX,y:e.clientY,moved:false,pinched:false};
+  }else if(pointers.size===2){
+    const [a,b]=[...pointers.values()];
+    pinch={ dist:Math.hypot(a.x-b.x,a.y-b.y)||1, zoom:targetZoom,
+            panX:targetPanX, panY:targetPanY,
+            midX:(a.x+b.x)/2, midY:(a.y+b.y)/2 };
+    if(down) down.pinched=true;
+  }
 });
 canvas.addEventListener("pointermove", e=>{
-  if(!dragging) return;
-  targetYaw   += (e.clientX-lastX)*0.005;
-  targetPitch  = clamp(targetPitch + (e.clientY-lastY)*0.004, -0.15, 1.25);
-  lastX=e.clientX; lastY=e.clientY;
+  if(!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch && pointers.size>=2){
+    const [a,b]=[...pointers.values()];
+    const midX=(a.x+b.x)/2, midY=(a.y+b.y)/2;
+    const nz = clamp(pinch.zoom * Math.hypot(a.x-b.x,a.y-b.y)/pinch.dist, 1, 4);
+    // scene point under the starting midpoint follows the moving midpoint
+    const sx = CX + (pinch.midX-CX-pinch.panX)/pinch.zoom;
+    const sy = CY + (pinch.midY-CY-pinch.panY)/pinch.zoom;
+    targetZoom = nz;
+    targetPanX = midX - CX - (sx-CX)*nz;
+    targetPanY = midY - CY - (sy-CY)*nz;
+    if(nz===1){ targetPanX=0; targetPanY=0; } else clampPan();
+    return;
+  }
+  if(pointers.size===1){
+    const dx=e.clientX-lastX, dy=e.clientY-lastY;
+    if(down && Math.hypot(e.clientX-down.x,e.clientY-down.y)>8) down.moved=true;
+    if(targetZoom>1.05){                       // zoomed: drag pans
+      targetPanX+=dx; targetPanY+=dy; clampPan();
+    }else{                                     // at 1x: drag tilts
+      targetYaw   += dx*0.005;
+      targetPitch  = clamp(targetPitch + dy*0.004, -0.15, 1.25);
+    }
+    lastX=e.clientX; lastY=e.clientY;
+  }
 });
-["pointerup","pointercancel"].forEach(ev=>canvas.addEventListener(ev,()=>{ dragging=false; }));
+function endPointer(e){
+  pointers.delete(e.pointerId);
+  if(pointers.size<2) pinch=null;
+  if(pointers.size===1){                       // avoid a jump after pinch ends
+    const [p]=[...pointers.values()]; lastX=p.x; lastY=p.y;
+  }
+  if(pointers.size===0){
+    if(e.type==="pointerup" && down && !down.moved && !down.pinched &&
+       performance.now()-down.t<400){
+      const now=performance.now();
+      if(now-lastTap.t<380 && Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<48){
+        resetView(); lastTap.t=0;              // double-tap / double-click
+      }else lastTap={t:now,x:e.clientX,y:e.clientY};
+    }
+    down=null;
+  }
+}
+canvas.addEventListener("pointerup", endPointer);
+canvas.addEventListener("pointercancel", endPointer);
+canvas.addEventListener("dblclick", resetView);
+canvas.addEventListener("contextmenu", e=>e.preventDefault());
+canvas.addEventListener("wheel", e=>{
+  e.preventDefault();
+  zoomAt(e.clientX, e.clientY, targetZoom*Math.exp(-e.deltaY*0.0016));
+}, {passive:false});
 
 function heartPath(x,y,s){
   ctx.beginPath();
@@ -128,52 +228,84 @@ function heartPath(x,y,s){
   ctx.bezierCurveTo(x + s*0.72, y - s*0.95, x + s*1.25, y + s*0.05, x, y + s*0.85);
   ctx.closePath();
 }
+let time = 0;
+function drawHeart(){
+  const pulse = 1 + Math.sin(time*2.1)*0.07;
+  const hs = SCALE*0.175*pulse;
+  const glow = ctx.createRadialGradient(CX,CY,0,CX,CY,SCALE*0.6);
+  glow.addColorStop(0,"rgba(140,255,195,0.55)");
+  glow.addColorStop(0.4,"rgba(60,220,140,0.18)");
+  glow.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(CX,CY,SCALE*0.6,0,Math.PI*2); ctx.fill();
+  ctx.save();
+  ctx.shadowColor = "rgba(110,255,175,0.95)"; ctx.shadowBlur = 48;
+  const hg = ctx.createLinearGradient(CX,CY-hs,CX,CY+hs);
+  hg.addColorStop(0,"#eafff1"); hg.addColorStop(0.55,"#4be38a"); hg.addColorStop(1,"#149a52");
+  ctx.fillStyle = hg;
+  heartPath(CX,CY,hs); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "rgba(225,255,238,0.9)"; ctx.lineWidth = 1.6;
+  heartPath(CX,CY,hs); ctx.stroke();
+  ctx.globalAlpha = 0.5; ctx.fillStyle = "#ffffff";   // glossy highlight
+  ctx.beginPath();
+  ctx.ellipse(CX-hs*0.34, CY-hs*0.38, hs*0.2, hs*0.34, -0.5, 0, Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+  ctx.globalAlpha = 1;
+  return hs;
+}
 
-let last = performance.now(), time = 0;
+let last = performance.now();
 function frame(now){
   const dt = Math.min((now-last)/1000, 0.05); last = now;
-  time += dt * (reduced ? 0.25 : 1);
-  if(released && releaseT < 1) releaseT = Math.min(1, releaseT + dt/2.6);
-  if(autoSpin) targetYaw += dt*0.05;
+
+  // slow motion while zoomed in or holding a pointer, easing both ways
+  const tsTarget = (targetZoom>1.2 || pointers.size>0) ? 0.15 : 1;
+  timeScale += (tsTarget-timeScale) * (1-Math.exp(-dt*4.5));
+  const dtAnim = dt * timeScale * (reduced ? 0.3 : 1);
+  time += dt * timeScale * (reduced ? 0.25 : 1);
+  if(released && releaseT < 1) releaseT = Math.min(1, releaseT + dtAnim/2.6);
+  if(autoSpin) targetYaw += dtAnim*0.05;
   yaw   += (targetYaw-yaw)*0.06;
   pitch += (targetPitch-pitch)*0.06;
 
+  if(reduced){ zoom=targetZoom; panX=targetPanX; panY=targetPanY; }
+  else{
+    const k = 1-Math.exp(-dt*11);
+    zoom += (targetZoom-zoom)*k;
+    panX += (targetPanX-panX)*k;
+    panY += (targetPanY-panY)*k;
+  }
+  const zoomed = targetZoom>1.2;
+  if(zoomed!==hintZoomed){
+    hintZoomed=zoomed;
+    hintEl.textContent = zoomed ? "drag to pan · double-tap to reset"
+                                : "pinch to zoom — time slows · drag to tilt";
+  }
+
+  // background (unzoomed)
   ctx.setTransform(DPR,0,0,DPR,0,0);
   const bg = ctx.createRadialGradient(CX,CY,0,CX,CY,Math.max(W,H)*0.75);
   bg.addColorStop(0,"#07281a"); bg.addColorStop(0.45,"#04170f"); bg.addColorStop(1,"#010603");
   ctx.fillStyle = bg; ctx.fillRect(0,0,W,H);
-
-  // background stars / drifting motes
   for(const s of stars){
     const a = 0.25 + 0.55*Math.abs(Math.sin(time*0.7 + s.tw));
-    ctx.globalAlpha = a*0.7;
+    ctx.globalAlpha = a*0.55;
     ctx.fillStyle = "#c8ffe0";
-    ctx.beginPath(); ctx.arc(s.x*W, s.y*H, s.r, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(s.x*W + panX*0.12, s.y*H + panY*0.12, s.r, 0, Math.PI*2); ctx.fill();
   }
   ctx.globalAlpha = 1;
 
-  // heart of light
-  const pulse = 1 + Math.sin(time*2.1)*0.07;
-  const hs = SCALE*0.16*pulse;
-  const glow = ctx.createRadialGradient(CX,CY,0,CX,CY,SCALE*0.55);
-  glow.addColorStop(0,"rgba(120,255,180,0.5)");
-  glow.addColorStop(0.4,"rgba(60,220,140,0.16)");
-  glow.addColorStop(1,"rgba(0,0,0,0)");
-  ctx.fillStyle = glow;
-  ctx.beginPath(); ctx.arc(CX,CY,SCALE*0.55,0,Math.PI*2); ctx.fill();
-  ctx.save();
-  ctx.shadowColor = "rgba(110,255,175,0.95)"; ctx.shadowBlur = 42;
-  const hg = ctx.createLinearGradient(CX,CY-hs,CX,CY+hs);
-  hg.addColorStop(0,"#d9ffe6"); hg.addColorStop(0.55,"#4be38a"); hg.addColorStop(1,"#149a52");
-  ctx.fillStyle = hg;
-  heartPath(CX,CY,hs); ctx.fill();
-  ctx.restore();
+  // scene transform: zoom about the centre, plus pan
+  ctx.setTransform(DPR*zoom,0,0,DPR*zoom,
+                   DPR*(CX+panX-CX*zoom), DPR*(CY+panY-CY*zoom));
 
   // project spores
   const cosY=Math.cos(yaw), sinY=Math.sin(yaw), cosP=Math.cos(pitch), sinP=Math.sin(pitch);
   const pts = [];
   for(const s of spores){
-    s.angle += dt * s.speed * (released ? 1 : 0.25) * (reduced ? 0.3 : 1);
+    s.angle += dtAnim * s.speed * (released ? 1 : 0.25);
     const t = ease(clamp((releaseT - s.delay*0.55) / (1 - s.delay*0.55), 0, 1));
     const wob = Math.sin(time*1.6 + s.wobble)*0.012;
     const ox = Math.cos(s.angle)*s.radius;
@@ -189,24 +321,88 @@ function frame(now){
     const persp = 1 / (1 + z2*0.32);
     pts.push({
       px: CX + x1*SCALE*persp, py: CY + y2*SCALE*persp,
-      z: z2, persp, s, t
+      z: z2, persp, s, t,
+      depth: clamp(1 - (z2+1.1)/2.2, 0.15, 1)
     });
   }
   pts.sort((a,b)=>b.z-a.z); // far first
 
-  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  // spores (additive glow), heart slotted in at its true depth
+  let heartDrawn=false, heartSize=SCALE*0.175;
+  ctx.globalCompositeOperation = "lighter";
   for(const p of pts){
-    const depth = clamp(1 - (p.z+1.1)/2.2, 0.15, 1);
-    const r = p.s.size * p.persp * (0.7 + depth*0.7);
-    ctx.globalAlpha = (0.25 + depth*0.75) * (0.35 + p.t*0.65);
+    if(!heartDrawn && p.z<=0){
+      ctx.globalCompositeOperation = "source-over";
+      heartSize = drawHeart();
+      ctx.globalCompositeOperation = "lighter";
+      heartDrawn=true;
+    }
+    const r = p.s.size * p.persp * (0.85 + p.depth*0.65);
+    p.r = r;
+    const a = (0.35 + p.depth*0.65) * (0.4 + p.t*0.6);
+    if(p.s.label){                              // labelled spore: halo + bright core
+      ctx.globalAlpha = a*0.22;
+      ctx.fillStyle = p.s.color;
+      ctx.beginPath(); ctx.arc(p.px, p.py, r*2.7, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha = a;
     ctx.fillStyle = p.s.color;
     ctx.beginPath(); ctx.arc(p.px, p.py, r, 0, Math.PI*2); ctx.fill();
-    if(p.s.label && p.t > 0.55 && depth > 0.42){
-      ctx.globalAlpha = Math.min(1,(p.t-0.55)*2.2) * depth * 0.95;
-      ctx.font = `italic ${Math.round(10*p.persp + 3)}px Georgia,"Noto Serif",serif`;
-      ctx.fillStyle = "#e6fff0";
-      ctx.fillText(p.s.label, p.px, p.py - r - 8);
+    if(p.s.label){
+      ctx.globalAlpha = Math.min(1,a+0.25);
+      ctx.fillStyle = "#f4fff8";
+      ctx.beginPath(); ctx.arc(p.px, p.py, r*0.45, 0, Math.PI*2); ctx.fill();
     }
+  }
+  ctx.globalCompositeOperation = "source-over";
+  if(!heartDrawn) heartSize = drawHeart();
+  ctx.globalAlpha = 1;
+
+  // --- labels: front-most wins, others fade out instead of overlapping ---
+  const cands = pts.filter(p=>p.s.label && p.t>0.55);
+  for(const p of cands){
+    p.fontPx = clamp(17*p.persp, 15, 23);       // >=15px on phone at 1x
+    ctx.font = `700 ${p.fontPx}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
+    p.textW = ctx.measureText(p.s.label).width;
+    p.lx = p.px; p.ly = p.py - p.r - p.fontPx*0.8;
+    p.sx2 = CX+panX+(p.lx-CX)*zoom;             // label pos in screen px
+    p.sy2 = CY+panY+(p.ly-CY)*zoom;
+  }
+  cands.sort((a,b)=>b.depth-a.depth);           // nearest labels get priority
+  const accepted=[];
+  for(const p of cands){
+    const halfW = p.textW*zoom/2;
+    const edgeDist = Math.min(p.sx2-halfW-6, W-6-halfW-p.sx2,
+                              p.sy2-70, H-92-p.sy2);   // also clear of HUD/bar
+    const edgeA = clamp(edgeDist/46, 0, 1);
+    const depthA = clamp((p.depth-0.28)/0.35, 0, 1);
+    const heartDist = Math.hypot(p.sx2-(CX+panX), p.sy2-(CY+panY));
+    const heartA = clamp((heartDist-(heartSize*zoom+8))/34, 0, 1);
+    let target = Math.min(1,(p.t-0.55)*2.2) * edgeA * depthA * heartA;
+    if(target>0){
+      for(const q of accepted){
+        if(Math.abs(p.sx2-q.sx2) < halfW + q.textW*zoom/2 + 14 &&
+           Math.abs(p.sy2-q.sy2) < Math.max(p.fontPx,q.fontPx)*zoom*1.15){
+          target = 0; break;                    // too close: fade this one out
+        }
+      }
+    }
+    if(target>0) accepted.push(p);
+    p.s.labelAlpha += (target-p.s.labelAlpha) * (1-Math.exp(-dt*7));
+  }
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+  for(let i=cands.length-1;i>=0;i--){           // front-most label drawn last
+    const p=cands[i], a=p.s.labelAlpha;
+    if(a<0.02) continue;
+    ctx.font = `700 ${p.fontPx}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
+    ctx.globalAlpha = a;
+    ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = 6;
+    ctx.strokeStyle = "rgba(2,24,14,0.92)";
+    ctx.lineWidth = Math.max(3.5, p.fontPx*0.22);
+    ctx.strokeText(p.s.label, p.lx, p.ly);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#f2fff6";
+    ctx.fillText(p.s.label, p.lx, p.ly);
   }
   ctx.globalAlpha = 1;
   requestAnimationFrame(frame);

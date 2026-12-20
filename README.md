@@ -12,21 +12,26 @@ botany, code, and a little bit of light.
 Thousands of glowing spores orbit a green heart of light. A sparse subset
 carries genus names — *Riccia, Marchantia, Funaria, Sphagnum, Anthoceros,
 Porella…* Press **“Release the spores”** and the scattered cloud flies in
-and settles into counter-rotating rings. Drag to tilt the universe.
+and settles into counter-rotating rings. Drag to tilt; **pinch/wheel to
+zoom (1–4×) and time slows to ~0.15×** so genus names stay readable;
+double-tap resets. Only 28 labels, spaced to never overlap.
 
 ### 🌸 [Flower of Species](flower-of-species.html)
-A flower blooming from thousands of tiny text particles: Bangladeshi plant
-species in Latin and Bangla (শাপলা, জবা, কৃষ্ণচূড়া, আম, কাঁঠাল… ~44 names
-cycled). Particles gather out of the dark into a bud, petals open on
-parametric curves, a green word-stem grows, and the whole bloom reflects
-in a glossy mirror below. **“Bloom again”** replays it; drag for parallax.
+A big rose bush filling the screen: a large central rose plus smaller
+roses and buds, all formed from Bangladeshi plant species text particles
+(Latin and Bangla, ~44 names), lush green leaves, branches, grass, falling
+petals — and **butterflies** flapping around the roses, landing and taking
+off with sparkle trails. Words gather → bud → bloom; **“Bloom again”**
+replays. **Pinch/wheel zoom slows time** so names are readable.
 
 ### ✍️ [Portrait of Words](portrait-of-words.html)
 A pixelated word mosaic: load a photo and it is auto-pixelated into a grid
 of tiny love phrases — "love you", "miss you", "don't leave me",
 "forever yours", "তুমি আমার", "ভালোবাসি" — each cell coloured by the
 photo's own pixel colour. A slider adjusts pixel size (coarse ↔ fine),
-mouse/touch magnifies nearby words, and **Download PNG** saves the mosaic.
+Strong contrast/edge mapping makes the face clearly recognizable;
+phrase length varies with brightness. Mouse/touch magnifies nearby words,
+**pinch/wheel zoom slows time**, and **Download PNG** saves the mosaic.
 A built-in portrait is drawn in code, so it works with no photo. Photos are
 processed **only on your device** and are never uploaded.
 

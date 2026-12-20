@@ -6,27 +6,32 @@
 <title>Flower of Species — BenCraft-IO</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
-  html,body{height:100%;overflow:hidden;background:#07030a;color:#ffe9f2;
+  html,body{height:100%;overflow:hidden;background:#0a0512;color:#ffe9f2;
     font-family:ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Bengali",sans-serif}
   #scene{position:fixed;inset:0;touch-action:none;cursor:grab}
   #scene:active{cursor:grabbing}
-  .hud{position:fixed;left:0;right:0;top:0;padding:calc(18px + env(safe-area-inset-top)) 20px 0;
+  .hud{position:fixed;left:0;right:0;top:0;padding:calc(14px + env(safe-area-inset-top)) 20px 0;
     text-align:center;pointer-events:none;z-index:2}
-  .hud h1{font-size:clamp(22px,5vw,40px);font-weight:700;letter-spacing:.04em;line-height:1.15;
-    text-shadow:0 0 24px rgba(255,110,180,.5)}
-  .hud p{margin-top:5px;font-size:clamp(12px,2.6vw,15px);opacity:.78;font-style:italic}
-  .bar{position:fixed;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));
-    display:flex;flex-direction:column;align-items:center;gap:8px;z-index:2}
-  button{border:1px solid rgba(255,170,210,.55);background:rgba(52,10,34,.72);color:#ffd9ea;
-    font:inherit;font-size:16px;font-weight:600;padding:13px 30px;border-radius:999px;cursor:pointer;
+  .hud h1{font-size:clamp(22px,5vw,38px);font-weight:700;letter-spacing:.04em;line-height:1.15;
+    text-shadow:0 2px 18px rgba(0,0,0,.65),0 0 24px rgba(255,110,180,.5)}
+  .hud p{margin-top:4px;font-size:clamp(12px,2.6vw,15px);opacity:.85;font-style:italic;
+    text-shadow:0 1px 10px rgba(0,0,0,.8)}
+  .bar{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));
+    display:flex;flex-direction:column;align-items:center;gap:7px;z-index:2;pointer-events:none}
+  button{pointer-events:auto;border:1px solid rgba(255,170,210,.55);background:rgba(52,10,34,.72);color:#ffd9ea;
+    font:inherit;font-size:16px;font-weight:600;padding:12px 30px;border-radius:999px;cursor:pointer;
     backdrop-filter:blur(6px);box-shadow:0 0 26px rgba(255,90,170,.3);transition:transform .15s,background .15s}
   button:hover{background:rgba(84,16,52,.85);transform:translateY(-1px)}
   button:active{transform:scale(.97)}
   button:focus-visible{outline:2px solid #ffb9d9;outline-offset:3px}
-  .hint{font-size:12px;opacity:.55}
+  .hint{font-size:12px;opacity:.75;text-shadow:0 1px 8px rgba(0,0,0,.9);text-align:center;padding:0 16px}
   .credit{position:fixed;right:14px;bottom:calc(10px + env(safe-area-inset-bottom));
-    font-size:11px;opacity:.5;z-index:2;pointer-events:none}
-  /* Short landscape screens: compact HUD/bar so the flower keeps its room. */
+    font-size:11px;opacity:.55;z-index:2;pointer-events:none;text-shadow:0 1px 6px #000}
+  #zoomBadge{position:fixed;left:14px;top:calc(14px + env(safe-area-inset-top));z-index:2;
+    padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.02em;
+    color:#ffe3f0;background:rgba(40,8,28,.66);border:1px solid rgba(255,170,210,.4);
+    backdrop-filter:blur(6px);opacity:0;transition:opacity .25s;pointer-events:none}
+  #zoomBadge.on{opacity:1}
   @media (max-height:520px){
     .hud{padding-top:calc(8px + env(safe-area-inset-top))}
     .hud h1{font-size:20px}
@@ -39,14 +44,15 @@
 </style>
 </head>
 <body>
-<canvas id="scene" aria-label="A blooming flower formed from Bangladeshi plant species names in Latin and Bangla"></canvas>
+<canvas id="scene" aria-label="A large blooming rose bush formed from Bangladeshi plant species names in Latin and Bangla, with butterflies flying around it. Pinch or scroll to zoom; zooming or holding slows the animation so the words can be read."></canvas>
 <div class="hud" id="hud">
-  <h1>🌸 Flower of Species</h1>
+  <h1>🌹 Flower of Species</h1>
   <p>Bangladesh, blooming in Latin &amp; Bangla</p>
 </div>
+<div id="zoomBadge" aria-hidden="true"></div>
 <div class="bar" id="bar">
   <button id="replay" type="button">Bloom again</button>
-  <div class="hint">drag for a gentle parallax</div>
+  <div class="hint">pinch / scroll to zoom — zooming or holding slows time so you can read · double-tap to reset</div>
 </div>
 <div class="credit">BenCraft-IO</div>
 
@@ -54,8 +60,7 @@
 "use strict";
 const canvas = document.getElementById("scene");
 const ctx = canvas.getContext("2d");
-const hudEl = document.getElementById("hud");
-const barEl = document.getElementById("bar");
+const badgeEl = document.getElementById("zoomBadge");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Bangladeshi flora — Latin binomial + Bangla name, cycled across particles.
@@ -85,14 +90,14 @@ const SPECIES = [
 ];
 
 let W = 0, H = 0, DPR = 1;
-let particles = [], petalDefs = [], motes = [];
-let layout = { cx: 0, cy: 0, R: 100, mirrorY: 0, reflH: 0 };
-let startTime = performance.now();
-let parX = 0, parY = 0, targetParX = 0, targetParY = 0;
-let dragging = false, lastX = 0, lastY = 0;
-let builtForMobile = null;
-const FINAL_T = 6.4;           // timeline length; after this only gentle sway
-const REFL_SQUASH = 0.45;      // vertical compression of the reflection
+let roses = [], petalDefs = [], leaves = [], branches = [], particles = [];
+let bokeh = [], grass = [], groundFlowers = [], motes = [];
+let butterflies = [], sparkles = [], fallingPetals = [];
+let mainR = 120, groundY = 0, baseX = 0;
+const FINAL_T = 7.2;                 // bloom timeline length
+let animT = 0;                       // world clock (butterflies, sway, petals)
+let bloomT = reduced ? FINAL_T : 0;  // gather -> bud -> bloom clock
+let timeScale = 1;                   // eases to ~0.15 while zoomed / held
 
 function rand(a, b){ return a + Math.random() * (b - a); }
 function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
@@ -114,8 +119,6 @@ function readable(rot){
 }
 function angleLerp(a, b, t){ return a + wrapAngle(b - a) * t; }
 
-// Word forms: full Latin only where a petal is long enough to hold it;
-// genus / Bangla elsewhere so every word stays legible.
 let speciesIdx = 0;
 function pickWord(form){
   const [latin, bangla] = SPECIES[speciesIdx++ % SPECIES.length];
@@ -125,507 +128,926 @@ function pickWord(form){
 }
 function shortForm(){ return Math.random() < 0.55 ? "bangla" : "genus"; }
 
-// ---- Flower geometry (unit space: head radius = 1, centre = 0,0) ----
-// Petal half-width profile: pointed at base and tip, widest past the middle.
+// Rose petal half-width profile: narrow base, broad rounded tip.
 function petalHalfWidth(u, halfWid){
-  return halfWid * Math.pow(Math.sin(Math.PI * Math.pow(clamp(u, 0, 1), 0.82)), 0.9);
+  return halfWid * Math.pow(Math.sin(Math.PI * Math.pow(clamp(u, 0, 1), 0.72)), 0.62);
 }
+// Rose layers, outer -> core. Dark saturated fills so the pale words on
+// top stay readable; bright strokes define every petal edge.
 const LAYERS = [
-  { petals: 8, len: 1.00, halfWid: 0.300, hue: 332, light: 55, offset: 0.00, bloomAt: 2.70, rows: 8 },
-  { petals: 7, len: 0.76, halfWid: 0.260, hue: 345, light: 63, offset: 0.50, bloomAt: 2.95, rows: 7 },
-  { petals: 6, len: 0.54, halfWid: 0.215, hue: 355, light: 71, offset: 0.25, bloomAt: 3.20, rows: 6 }
+  { len: 1.00, halfWid: 0.350, hueOff: -7, light: 34 },
+  { len: 0.80, halfWid: 0.305, hueOff:  0, light: 44 },
+  { len: 0.58, halfWid: 0.245, hueOff:  6, light: 54 },
+  { len: 0.39, halfWid: 0.175, hueOff: 12, light: 62 }
 ];
-// Stem: t = 0 at the head, 1 at the base. s = 1 - t (growth from the base).
-function stemPoint(t){
-  return { x: Math.sin(t * 2.2) * 0.06, y: 0.10 + t * 0.82 };
-}
-const LEAVES = [
-  { attachT: 0.42, dirX: -0.92, dirY: -0.39, len: 0.52, halfWid: 0.155, unfoldAt: 2.75 },
-  { attachT: 0.62, dirX:  0.94, dirY: -0.34, len: 0.47, halfWid: 0.140, unfoldAt: 3.05 }
-];
-
-function headBud(tx, ty){
-  // Compress the open head into an upward teardrop bud.
-  const r = Math.hypot(tx, ty);
-  const d = wrapAngle(Math.atan2(ty, tx) + Math.PI / 2);
-  const budTheta = -Math.PI / 2 + d * 0.38;
-  const budR = 0.10 + r * 0.30;
-  return {
-    x: Math.cos(budTheta) * budR,
-    y: Math.sin(budTheta) * budR - 0.04,
-    rot: readable(budTheta)
-  };
-}
 
 function addParticle(p){
-  p.fx = Math.random();          // scatter start, as viewport fractions so
-  p.fy = Math.random();          // a resize never needs a rebuild
-  p.sway = rand(0, Math.PI * 2);
+  p.fx = Math.random(); p.fy = Math.random();   // scatter start (viewport fractions)
   particles.push(p);
 }
 
-function build(mobile){
-  particles = []; petalDefs = []; speciesIdx = 0;
-  const density = mobile ? 1 : 1.3;
+function buildRose(def, density){
+  const rose = { x: def.x, y: def.y, r: def.r, hue: def.hue, bloomAt: def.bloomAt,
+                 scale: def.r / mainR, main: !!def.main };
+  roses.push(rose);
+  const s = rose.scale;
+  const petalCounts = s > 0.85 ? [9, 8, 7, 5] : s > 0.42 ? [8, 7, 6, 5] : [7, 6, 5, 4];
+  const fontBase = clamp(rose.r * 0.098, 9.5, 17);
 
-  // Stem first (drawn under everything), stratified along its length.
-  const stemN = Math.round(54 * density);
-  for(let i = 0; i < stemN; i++){
-    const t = (i + Math.random() * 0.8) / stemN;
-    const pt = stemPoint(t);
-    addParticle({
-      kind: "stem", tx: pt.x + rand(-0.014, 0.014), ty: pt.y,
-      rot: Math.PI / 2, budRot: Math.PI / 2,
-      word: pickWord(shortForm()), sizeMul: rand(0.85, 1.0), alphaMul: rand(0.8, 0.95),
-      color: `hsl(${rand(125, 152)} 58% ${rand(42, 58)}%)`,
-      delay: rand(0, 0.3), stemS: 1 - t
-    });
-  }
-
-  // Two defined leaves: outline words + staggered fill, along the leaf axis.
-  for(const leaf of LEAVES){
-    const attach = stemPoint(leaf.attachT);
-    const rot = readable(Math.atan2(leaf.dirY, leaf.dirX));
-    const outlineN = Math.round(6 * density);
-    for(let i = 0; i < outlineN; i++){
-      const u = 0.14 + (i / Math.max(1, outlineN - 1)) * 0.82;
-      for(const side of [-1, 1]){
-        const across = side * petalHalfWidth(u, leaf.halfWid) * 0.95;
-        addParticle({
-          kind: "leaf", leaf,
-          tx: attach.x + leaf.dirX * u * leaf.len - leaf.dirY * across,
-          ty: attach.y + leaf.dirY * u * leaf.len + leaf.dirX * across,
-          rot, budRot: rot, word: pickWord(shortForm()),
-          sizeMul: rand(0.82, 0.95), alphaMul: 1,
-          color: `hsl(${rand(128, 150)} 62% ${rand(52, 64)}%)`,
-          delay: rand(0, 0.3)
-        });
-      }
-    }
-    const rows = Math.round(6 * density);
-    for(let rI = 0; rI < rows; rI++){
-      const u = 0.16 + (rI / Math.max(1, rows - 1)) * 0.78;
-      const acrossN = Math.max(1, Math.round(2.4 * Math.sin(Math.PI * u)));
-      for(let aI = 0; aI < acrossN; aI++){
-        const v = acrossN === 1 ? rand(-0.3, 0.3)
-                                : -0.62 + (aI / (acrossN - 1)) * 1.24 + rand(-0.12, 0.12);
-        const across = v * petalHalfWidth(u, leaf.halfWid);
-        addParticle({
-          kind: "leaf", leaf,
-          tx: attach.x + leaf.dirX * u * leaf.len - leaf.dirY * across,
-          ty: attach.y + leaf.dirY * u * leaf.len + leaf.dirX * across,
-          rot, budRot: rot, word: pickWord(shortForm()),
-          sizeMul: rand(0.85, 1.0), alphaMul: rand(0.75, 0.92),
-          color: `hsl(${rand(122, 148)} 58% ${rand(40, 56)}%)`,
-          delay: rand(0, 0.3)
-        });
-      }
-    }
-  }
-
-  // Petal layers, outer first. Angles are offset per layer so petals
-  // interleave instead of stacking on the same spokes.
   LAYERS.forEach((L, layerIdx) => {
-    for(let petal = 0; petal < L.petals; petal++){
-      const angle = ((petal + L.offset) / L.petals) * Math.PI * 2 - Math.PI / 2;
-      petalDefs.push({ layer: layerIdx, angle, len: L.len, halfWid: L.halfWid,
-                       hue: L.hue, light: L.light });
+    const petals = petalCounts[layerIdx];
+    for(let petal = 0; petal < petals; petal++){
+      const angle = ((petal + layerIdx * 0.37) / petals) * Math.PI * 2 - Math.PI / 2;
+      petalDefs.push({ rose, layer: layerIdx, angle, len: L.len, halfWid: L.halfWid,
+                       hue: rose.hue + L.hueOff, light: L.light });
       const dx = Math.cos(angle), dy = Math.sin(angle);
       const rot = readable(angle);
       const place = (u, v) => {
-        const along = 0.10 + u * (L.len - 0.10);
-        const across = v * petalHalfWidth(u, L.halfWid);
-        return { x: dx * along - dy * across, y: dy * along + dx * across };
+        const along = (0.06 + u * (L.len - 0.06)) * rose.r;
+        const across = v * petalHalfWidth(u, L.halfWid) * rose.r;
+        return { x: rose.x + dx * along - dy * across,
+                 y: rose.y + dy * along + dx * across };
       };
       const base = {
-        kind: "petal", layer: layerIdx, rot,
-        delay: rand(0, 0.45), bloomDelay: L.bloomAt + rand(0, 0.18)
+        kind: "petal", rose, layer: layerIdx, rot,
+        delay: rand(0, 0.3),
+        bloomDelay: rose.bloomAt + layerIdx * 0.30 + rand(0, 0.15)
       };
-      // Outline: bright short words tracing both edges — this is what
-      // makes each petal read as a petal.
-      const outlineN = Math.round((7 - layerIdx) * density);
-      for(let i = 0; i < outlineN; i++){
-        const u = 0.16 + (i / Math.max(1, outlineN - 1)) * 0.72;
-        for(const side of [-1, 1]){
-          const pos = place(u + rand(-0.012, 0.012), side * 0.96);
-          const bud = headBud(pos.x, pos.y);
-          addParticle({ ...base, tx: pos.x, ty: pos.y,
-            budX: bud.x, budY: bud.y, budRot: bud.rot,
-            word: pickWord(shortForm()), sizeMul: rand(0.88, 1.0), alphaMul: 1,
-            color: `hsl(${L.hue + rand(-6, 6)} 92% ${L.light + rand(10, 18)}%)` });
+      const pushWord = (pos, word, sizeMul, alphaMul, light) => {
+        // Bud pose: angle compressed toward straight up, radius shrunk.
+        const relX = pos.x - rose.x, relY = pos.y - rose.y;
+        const dist = Math.hypot(relX, relY);
+        const budAngle = -Math.PI / 2 + wrapAngle(Math.atan2(relY, relX) + Math.PI / 2) * 0.36;
+        const budDist = dist * 0.34 + rose.r * 0.03;
+        addParticle({ ...base, tx: pos.x, ty: pos.y,
+          budX: rose.x + Math.cos(budAngle) * budDist,
+          budY: rose.y + Math.sin(budAngle) * budDist,
+          budRot: readable(budAngle),
+          word, fontSize: Math.round(fontBase * sizeMul * 2) / 2, alphaMul,
+          color: `hsl(${rose.hue + L.hueOff + rand(-5, 8)} 95% ${light}%)` });
+      };
+      // Outline words: near-white pink tracing both petal edges.
+      const outlineLayers = s > 0.85 ? 2 : 1;
+      if(layerIdx < outlineLayers){
+        const outlineN = Math.max(2, Math.round((s > 0.85 ? 4 : 3) * density));
+        for(let i = 0; i < outlineN; i++){
+          const u = 0.34 + (i / Math.max(1, outlineN - 1)) * 0.58;
+          for(const side of [-1, 1]){
+            pushWord(place(u + rand(-0.015, 0.015), side * 0.90),
+                     pickWord(shortForm()), rand(0.88, 1.0), 1, rand(86, 94));
+          }
         }
       }
-      // Fill: staggered rows inside the outline. Full Latin binomials
-      // only on the long outer petals, and only sparsely.
-      const rows = Math.round(L.rows * density);
+      // Fill words in staggered rows. Full Latin binomials only on the
+      // big central rose's outer petals, where they truly fit. Counts are
+      // capped hard: fewer, larger words read better and keep 60fps.
+      const rows = (s > 0.85 ? [3, 2, 1, 0] : s > 0.42 ? [2, 1, 1, 0] : [1, 1, 0, 0])[layerIdx];
       for(let rI = 0; rI < rows; rI++){
-        const u = 0.20 + (rI / Math.max(1, rows - 1)) * 0.66;
+        const u = rows === 1 ? 0.55 : 0.36 + (rI / (rows - 1)) * 0.46;
         const widthHere = petalHalfWidth(u, L.halfWid) / L.halfWid;
-        const acrossN = Math.max(1, Math.round((1 + 2.2 * widthHere) * (mobile ? 1 : 1.15)));
+        const acrossN = Math.max(1, Math.round((0.45 + 1.65 * widthHere) * density));
         for(let aI = 0; aI < acrossN; aI++){
-          const v = acrossN === 1 ? rand(-0.25, 0.25)
-                                  : -0.68 + (aI / (acrossN - 1)) * 1.36 + rand(-0.1, 0.1);
-          const pos = place(u + rand(-0.02, 0.02), v);
-          const bud = headBud(pos.x, pos.y);
-          const form = (layerIdx === 0 && Math.random() < 0.22) ? "latin" : shortForm();
-          addParticle({ ...base, tx: pos.x, ty: pos.y,
-            budX: bud.x, budY: bud.y, budRot: bud.rot,
-            word: pickWord(form), sizeMul: form === "latin" ? rand(0.9, 1.0) : rand(0.92, 1.08),
-            alphaMul: rand(0.78, 0.95),
-            color: `hsl(${L.hue + rand(-8, 8)} 88% ${L.light + rand(-6, 8)}%)` });
+          const v = acrossN === 1 ? rand(-0.2, 0.2)
+                                  : -0.55 + (aI / (acrossN - 1)) * 1.1 + rand(-0.08, 0.08);
+          const form = (rose.main && layerIdx === 0 && rI === 1 && aI === 0 && Math.random() < 0.7)
+            ? "latin" : shortForm();
+          pushWord(place(u + rand(-0.02, 0.02), v), pickWord(form),
+                   form === "latin" ? rand(0.82, 0.9) : rand(0.92, 1.08),
+                   rand(0.85, 1), rand(76, 88));
         }
       }
     }
   });
 
-  // Golden centre: short Bangla words on a golden disc, golden-angle
-  // spiral so nothing piles up in the middle. Drawn last, on top.
-  const centreN = Math.round(58 * density);
-  for(let i = 0; i < centreN; i++){
-    const a = i * 2.39996 + rand(-0.08, 0.08);
-    const r = 0.175 * Math.sqrt((i + 0.5) / centreN);
-    const tx = Math.cos(a) * r, ty = Math.sin(a) * r * 0.88;
-    const bud = headBud(tx, ty);
+  // Small deep-red spiral core (never a giant ball): Bangla words wound
+  // on a golden-angle spiral, a few tiny golden stamens around it.
+  const coreN = Math.round((rose.main ? 15 : 9) * density) + 3;
+  for(let i = 0; i < coreN; i++){
+    const a = i * 2.39996 + rand(-0.1, 0.1);
+    const dist = rose.r * 0.145 * Math.sqrt((i + 0.5) / coreN);
+    const tx = rose.x + Math.cos(a) * dist, ty = rose.y + Math.sin(a) * dist * 0.9;
     addParticle({
-      kind: "centre", layer: 3, tx, ty, budX: bud.x, budY: bud.y,
-      rot: 0, budRot: bud.rot, word: pickWord("bangla"),
-      sizeMul: rand(0.8, 0.95), alphaMul: rand(0.85, 1),
-      color: i % 3 === 0 ? `hsl(${rand(36, 46)} 85% ${rand(24, 32)}%)`
-                         : `hsl(${rand(40, 52)} 96% ${rand(62, 76)}%)`,
-      delay: rand(0, 0.4), bloomDelay: 3.45 + rand(0, 0.2)
+      kind: "core", rose, layer: 4, tx, ty,
+      budX: rose.x + (tx - rose.x) * 0.4, budY: rose.y + (ty - rose.y) * 0.4 - rose.r * 0.05,
+      rot: 0, budRot: 0, word: pickWord("bangla"),
+      fontSize: Math.round(clamp(rose.r * 0.075, 8.5, 13) * 2) / 2, alphaMul: 1,
+      color: i % 3 === 0 ? `hsl(45 95% ${rand(68, 78)}%)` : `hsl(${rose.hue + 14} 95% ${rand(80, 90)}%)`,
+      delay: rand(0, 0.3), bloomDelay: rose.bloomAt + 1.15 + rand(0, 0.15)
     });
   }
+  return rose;
 }
 
-function seedMotes(){
+function buildScene(){
+  const oldScatter = particles.map(p => [p.fx, p.fy]);
+  roses = []; petalDefs = []; leaves = []; branches = []; particles = [];
+  speciesIdx = 0;
   const mobile = Math.min(W, H) < 640;
-  motes = Array.from({ length: mobile ? 55 : 100 }, () => ({
-    x: Math.random(), y: Math.random(), r: rand(0.5, 1.7),
-    tw: rand(0, Math.PI * 2), drift: rand(0.004, 0.016)
+  const density = mobile ? 0.60 : 0.78;
+
+  mainR = Math.min(W * 0.36, H * 0.32);
+  const cx = W / 2;
+  const cy = clamp(H * 0.37, mainR * 0.92 + 64, H * 0.45);
+  groundY = H * 0.94;
+  baseX = cx;
+  const spread = clamp(W / (mainR * 3.1), 1, 1.65);   // wider bush on wide screens
+  const R = mainR;
+
+  // One big central rose + five smaller roses/buds around it: the bush
+  // spans nearly the full width and most of the height.
+  const roseDefs = [
+    { dx: -1.12, dy: -0.40, r: 0.32, hue: 322, bloomAt: 3.15 },
+    { dx:  1.14, dy: -0.32, r: 0.36, hue: 10,  bloomAt: 3.30 },
+    { dx: -0.97, dy:  0.50, r: 0.50, hue: 332, bloomAt: 2.85 },
+    { dx:  0.98, dy:  0.43, r: 0.54, hue: 356, bloomAt: 3.00 },
+    { dx:  0.10, dy:  1.10, r: 0.40, hue: 342, bloomAt: 3.10 },
+    { dx:  0,    dy:  0,    r: 1.00, hue: 348, bloomAt: 2.45, main: true }
+  ];
+  for(const d of roseDefs){
+    buildRose({ x: cx + d.dx * R * spread, y: cy + d.dy * R, r: d.r * R,
+                hue: d.hue, bloomAt: d.bloomAt, main: d.main }, density);
+  }
+
+  // Thick branches from the ground up to every rose.
+  roses.forEach((rose, i) => {
+    const tipX = rose.x, tipY = rose.y + rose.r * 0.45;
+    branches.push({
+      x0: baseX + (i - 2.5) * R * 0.05, y0: groundY + H * 0.05,
+      cx: lerp(baseX, tipX, 0.35) + (tipX - baseX) * 0.12,
+      cy: lerp(groundY, tipY, 0.55),
+      x1: tipX, y1: tipY,
+      width: R * (rose.main ? 0.075 : 0.045),
+      growAt: rose.main ? 1.05 : 1.25 + i * 0.12,
+      rose
+    });
+  });
+  // A few green words riding the branches.
+  for(const b of branches){
+    for(let i = 0; i < 2; i++){
+      const t = 0.35 + i * 0.27;
+      const pt = quadPoint(b, t);
+      const pt2 = quadPoint(b, Math.min(1, t + 0.04));
+      addParticle({
+        kind: "stem", branch: b, tx: pt.x, ty: pt.y,
+        rot: readable(Math.atan2(pt2.y - pt.y, pt2.x - pt.x)),
+        word: pickWord(shortForm()),
+        fontSize: Math.round(clamp(R * 0.07, 9, 13) * 2) / 2, alphaMul: 0.9,
+        color: `hsl(${rand(125, 150)} 70% ${rand(58, 70)}%)`,
+        delay: rand(0, 0.3)
+      });
+    }
+  }
+
+  // Lush leaves ringing the bush: dark green shape, bright edge + vein,
+  // light-green species words inside. [dx, dy, angleDeg, lenFactor]
+  const leafDefs = [
+    [-0.92, 0.05, -168, 0.62], [-0.88, 0.78, 158, 0.72], [-0.62, 1.22, 138, 0.78],
+    [-0.18, 1.52, 112, 0.72], [ 0.34, 1.54,  66, 0.74], [ 0.72, 1.24,  40, 0.78],
+    [ 0.92, 0.80,  20, 0.72], [ 0.96, 0.08, -12, 0.62], [-0.72, -0.28, -142, 0.52],
+    [ 0.76, -0.34, -38, 0.54], [-0.38, 0.92, 172, 0.58], [ 0.48, 0.95,   8, 0.60],
+    [-1.08, 0.55, 182, 0.58], [ 1.10, 0.50,  -4, 0.58], [-0.05, 1.85,  96, 0.62],
+    [ 0.62, 1.72,  52, 0.60], [-0.58, 1.68, 128, 0.60],
+    [-0.72, 2.12, 152, 0.85], [ 0.78, 2.12,  28, 0.85]
+  ];
+  leafDefs.forEach(([dx, dy, deg, lenF], i) => {
+    const angle = deg * Math.PI / 180;
+    const len = lenF * R * (mobile ? 0.92 : 1.05);
+    const leaf = {
+      x: clamp(cx + dx * R * (Math.abs(dx) > 0.8 ? spread : 1), -20, W + 20),
+      y: Math.min(cy + dy * R, groundY - R * 0.12),
+      angle, len, wid: len * 0.34,
+      unfoldAt: 1.95 + (i % 6) * 0.16 + rand(0, 0.1),
+      hue: rand(128, 148)
+    };
+    leaves.push(leaf);
+    const words = Math.max(3, Math.round(5 * density));
+    for(let wI = 0; wI < words; wI++){
+      const u = 0.22 + (wI / Math.max(1, words - 1)) * 0.62;
+      const across = (wI % 2 === 0 ? -1 : 1) * leaf.wid * 0.30 * Math.sin(Math.PI * u);
+      addParticle({
+        kind: "leaf", leaf,
+        tx: leaf.x + Math.cos(angle) * u * len - Math.sin(angle) * across,
+        ty: leaf.y + Math.sin(angle) * u * len + Math.cos(angle) * across,
+        rot: readable(angle), word: pickWord(shortForm()),
+        fontSize: Math.round(clamp(len * 0.105, 9.5, 14.5) * 2) / 2, alphaMul: rand(0.85, 1),
+        color: `hsl(${leaf.hue + rand(-6, 10)} 75% ${rand(64, 78)}%)`,
+        delay: rand(0, 0.3)
+      });
+    }
+  });
+
+  // Draw order for words: stems, leaves, petal layers outer->core.
+  const rank = p => p.kind === "stem" ? 0 : p.kind === "leaf" ? 1 : 2 + p.layer;
+  particles.sort((a, b) => rank(a) - rank(b) || a.fontSize - b.fontSize);
+  particles.forEach((p, i) => { if(oldScatter[i]){ p.fx = oldScatter[i][0]; p.fy = oldScatter[i][1]; } });
+
+  // Ambient dressing: bokeh, pollen motes, grass, tiny ground flowers.
+  bokeh = Array.from({ length: mobile ? 22 : 36 }, () => ({
+    x: Math.random() * W, y: Math.random() * H * 0.85, r: rand(14, 64),
+    hue: Math.random() < 0.6 ? rand(320, 355) : rand(120, 160),
+    a: rand(0.03, 0.09)
+  }));
+  motes = Array.from({ length: mobile ? 40 : 70 }, () => ({
+    x: Math.random(), y: Math.random(), r: rand(0.6, 1.9),
+    tw: rand(0, Math.PI * 2), drift: rand(0.004, 0.014)
+  }));
+  grass = Array.from({ length: mobile ? 130 : 200 }, () => ({
+    x: Math.random() * W, h: rand(H * 0.035, H * 0.105),
+    lean: rand(-14, 14), hue: rand(115, 155), light: rand(30, 52),
+    phase: rand(0, Math.PI * 2), front: Math.random() < 0.38,
+    width: rand(1.6, 3.2)
+  }));
+  groundFlowers = Array.from({ length: mobile ? 22 : 36 }, () => ({
+    x: Math.random() * W, y: groundY + rand(2, H * 0.045), r: rand(2, 4.2),
+    hue: [335, 350, 45, 275, 0][Math.floor(Math.random() * 5)]
   }));
 }
 
-// Layout is measured against the real HUD/bar so the flower, stem and
-// reflection never slide underneath them, in portrait or landscape.
-// Unit span: head top -1.02R .. stem base +0.92R, mirror +1.00R,
-// reflection to +1.78R.  Total 2.80R tall, ~2.12R wide.
-function computeLayout(){
-  const safeTop = hudEl.getBoundingClientRect().bottom + 8;
-  const safeBottom = barEl.getBoundingClientRect().top - 8;
-  const availH = Math.max(160, safeBottom - safeTop);
-  const availW = Math.max(200, W - 20);
-  const R = Math.min(availW / 2.12, availH / 2.80);
-  const cy = safeTop + 1.02 * R + Math.max(0, (availH - 2.80 * R) / 2);
-  layout = { cx: W / 2, cy, R, mirrorY: cy + 1.00 * R, reflH: 0.78 * R };
+function quadPoint(b, t){
+  const u = 1 - t;
+  return { x: u*u*b.x0 + 2*u*t*b.cx + t*t*b.x1,
+           y: u*u*b.y0 + 2*u*t*b.cy + t*t*b.y1 };
 }
 
+// ---------- Butterflies ----------
+const BUTTERFLY_COLORS = [
+  [285, 200], [25, 350], [195, 265], [45, 15], [330, 45], [150, 195]
+];
+function roseWaypoint(){
+  const rose = roses[Math.floor(Math.random() * roses.length)];
+  const a = rand(0, Math.PI * 2);
+  const dist = rose.r * rand(1.15, 1.8);
+  return {
+    x: clamp(rose.x + Math.cos(a) * dist, 36, W - 36),
+    y: clamp(rose.y + Math.sin(a) * dist * 0.8, 60, H * 0.8)
+  };
+}
+function initButterflies(){
+  const count = Math.min(W, H) < 640 ? 4 : 6;
+  butterflies = [];
+  for(let i = 0; i < count; i++){
+    const wp = roseWaypoint();
+    butterflies.push({
+      x: rand(W * 0.15, W * 0.85), y: rand(H * 0.12, H * 0.5),
+      heading: rand(0, Math.PI * 2), speed: rand(52, 86),
+      size: clamp(Math.min(W, H) * rand(0.045, 0.062), 20, 38),
+      hues: BUTTERFLY_COLORS[i % BUTTERFLY_COLORS.length],
+      flapPhase: rand(0, Math.PI * 2), flapFreq: rand(9, 13),
+      target: wp, wantLand: false, state: "fly",
+      landTimer: 0, landCooldown: rand(2, 9), trailAcc: rand(0, 0.06),
+      bobPhase: rand(0, Math.PI * 2)
+    });
+  }
+}
+function pickTarget(b){
+  b.landCooldown = Math.max(b.landCooldown, 0);
+  if(b.landCooldown <= 0 && Math.random() < 0.45){
+    // Land on a petal edge of some rose, upper half so it stays visible.
+    const rose = roses[Math.floor(Math.random() * roses.length)];
+    const a = rand(-Math.PI * 0.95, -Math.PI * 0.05);
+    b.target = { x: rose.x + Math.cos(a) * rose.r * 0.8,
+                 y: rose.y + Math.sin(a) * rose.r * 0.8 };
+    b.wantLand = true;
+  } else {
+    b.target = roseWaypoint();
+    b.wantLand = false;
+  }
+}
+function updateButterflies(dt){
+  const speedMul = reduced ? 0.42 : 1;
+  for(const b of butterflies){
+    b.landCooldown -= dt;
+    if(b.state === "land"){
+      b.landTimer -= dt;
+      b.flapPhase += dt * 2.2;               // slow, gentle wing pulses
+      if(b.landTimer <= 0){
+        b.state = "fly";
+        b.landCooldown = rand(7, 14);
+        b.heading = -Math.PI / 2 + rand(-0.7, 0.7);
+        pickTarget(b);
+      }
+      continue;
+    }
+    const dx = b.target.x - b.x, dy = b.target.y - b.y;
+    const dist = Math.hypot(dx, dy);
+    if(dist < (b.wantLand ? 14 : 34)){
+      if(b.wantLand){
+        b.state = "land";
+        b.landTimer = rand(2.5, 4.5);
+        b.x = b.target.x; b.y = b.target.y;
+        b.heading = Math.atan2(dy, dx);
+        continue;
+      }
+      pickTarget(b);
+    }
+    // Steer toward the waypoint with a wandering wobble.
+    const desired = Math.atan2(dy, dx) + Math.sin(animT * 1.7 + b.bobPhase) * 0.35;
+    const turn = clamp(wrapAngle(desired - b.heading), -2.4 * dt, 2.4 * dt);
+    b.heading += turn;
+    const sp = b.speed * speedMul * (b.wantLand && dist < 90 ? 0.55 : 1);
+    b.x += Math.cos(b.heading) * sp * dt;
+    b.y += Math.sin(b.heading) * sp * dt;
+    b.x = clamp(b.x, 24, W - 24);
+    b.y = clamp(b.y, 44, H * 0.86);
+    b.flapPhase += dt * b.flapFreq * (reduced ? 0.45 : 1);
+    // Sparkle trail.
+    b.trailAcc += dt;
+    if(b.trailAcc > 0.07 && sparkles.length < 170){
+      b.trailAcc = 0;
+      sparkles.push({ x: b.x + rand(-4, 4), y: b.y + rand(-4, 4),
+                      vx: rand(-6, 6), vy: rand(4, 16), life: 0, max: rand(0.6, 1.1),
+                      r: rand(1, 2.6), hue: b.hues[0] });
+    }
+  }
+  for(let i = sparkles.length - 1; i >= 0; i--){
+    const sp = sparkles[i];
+    sp.life += dt; sp.x += sp.vx * dt; sp.y += sp.vy * dt;
+    if(sp.life >= sp.max) sparkles.splice(i, 1);
+  }
+}
+function drawButterfly(b){
+  const bob = b.state === "fly" ? Math.sin(animT * 5 + b.bobPhase) * 3 : 0;
+  const px = b.x + Math.cos(b.heading + Math.PI / 2) * bob * 0.4;
+  const py = b.y + Math.sin(b.heading + Math.PI / 2) * bob * 0.4 + bob * 0.3;
+  const s = b.size;
+  // Wings flap around the body axis: sine-driven horizontal squash.
+  const flap = b.state === "land"
+    ? 0.30 + 0.16 * (0.5 + 0.5 * Math.sin(b.flapPhase))
+    : 0.22 + 0.78 * Math.abs(Math.sin(b.flapPhase));
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(b.heading + Math.PI / 2);        // head (-y) points along travel
+  // Soft glow so the butterfly pops against the bush.
+  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, s * 1.5);
+  glow.addColorStop(0, `hsla(${b.hues[0]} 95% 75% / 0.28)`);
+  glow.addColorStop(1, `hsla(${b.hues[0]} 95% 75% / 0)`);
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(0, 0, s * 1.5, 0, Math.PI * 2); ctx.fill();
+
+  for(const side of [-1, 1]){
+    ctx.save();
+    ctx.scale(side * flap, 1);
+    // Upper wing.
+    let g = ctx.createLinearGradient(0, 0, s * 1.15, -s * 0.7);
+    g.addColorStop(0, `hsl(${b.hues[0]} 90% 62%)`);
+    g.addColorStop(1, `hsl(${b.hues[1]} 92% 72%)`);
+    ctx.beginPath();
+    ctx.moveTo(0, -s * 0.12);
+    ctx.bezierCurveTo(s * 0.55, -s * 0.85, s * 1.25, -s * 0.72, s * 1.18, -s * 0.18);
+    ctx.bezierCurveTo(s * 1.12, s * 0.22, s * 0.45, s * 0.28, 0, s * 0.10);
+    ctx.closePath();
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = `hsla(${b.hues[0]} 80% 26% / 0.85)`;
+    ctx.lineWidth = Math.max(1, s * 0.045); ctx.stroke();
+    // Lower wing.
+    g = ctx.createLinearGradient(0, 0, s * 0.85, s * 0.75);
+    g.addColorStop(0, `hsl(${b.hues[1]} 88% 58%)`);
+    g.addColorStop(1, `hsl(${b.hues[0]} 90% 70%)`);
+    ctx.beginPath();
+    ctx.moveTo(0, s * 0.08);
+    ctx.bezierCurveTo(s * 0.62, s * 0.02, s * 0.95, s * 0.42, s * 0.72, s * 0.78);
+    ctx.bezierCurveTo(s * 0.52, s * 1.02, s * 0.10, s * 0.72, 0, s * 0.34);
+    ctx.closePath();
+    ctx.fillStyle = g; ctx.fill(); ctx.stroke();
+    // Spots.
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    for(const [sx, sy, sr] of [[0.82, -0.42, 0.13], [0.55, -0.55, 0.09], [0.52, 0.52, 0.10]]){
+      ctx.beginPath(); ctx.arc(s * sx, s * sy, s * sr, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = `hsla(${b.hues[0]} 75% 22% / 0.8)`;
+    ctx.beginPath(); ctx.arc(s * 0.98, -s * 0.30, s * 0.10, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  // Body, head, antennae.
+  ctx.fillStyle = "#2a1430";
+  ctx.beginPath(); ctx.ellipse(0, s * 0.08, s * 0.11, s * 0.46, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -s * 0.42, s * 0.15, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#2a1430";
+  ctx.lineWidth = Math.max(1, s * 0.04);
+  ctx.lineCap = "round";
+  for(const side of [-1, 1]){
+    ctx.beginPath();
+    ctx.moveTo(side * s * 0.05, -s * 0.52);
+    ctx.quadraticCurveTo(side * s * 0.30, -s * 0.85, side * s * 0.48, -s * 0.92);
+    ctx.stroke();
+    ctx.fillStyle = `hsl(${b.hues[1]} 95% 75%)`;
+    ctx.beginPath(); ctx.arc(side * s * 0.48, -s * 0.92, s * 0.07, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ---------- Falling petals ----------
+function spawnFallingPetal(anywhere){
+  const rose = roses[Math.floor(Math.random() * roses.length)];
+  return {
+    x: rose.x + rand(-rose.r, rose.r), y: anywhere ? rand(H * 0.15, groundY) : rose.y + rand(-10, 20),
+    vy: rand(20, 42) * (reduced ? 0.5 : 1), swayPhase: rand(0, Math.PI * 2),
+    swayAmp: rand(14, 34), rot: rand(0, Math.PI * 2), spin: rand(-1.4, 1.4),
+    size: rand(9, 19), hue: rose.hue + rand(-6, 12), alpha: rand(0.5, 0.9)
+  };
+}
+function initFallingPetals(){
+  const count = Math.min(W, H) < 640 ? 13 : 22;
+  fallingPetals = Array.from({ length: count }, () => spawnFallingPetal(true));
+}
+function updateFallingPetals(dt){
+  for(let i = 0; i < fallingPetals.length; i++){
+    const p = fallingPetals[i];
+    p.y += p.vy * dt;
+    p.x += Math.sin(animT * 1.6 + p.swayPhase) * p.swayAmp * dt;
+    p.rot += p.spin * dt;
+    if(p.y > groundY + 6) fallingPetals[i] = spawnFallingPetal(false);
+  }
+}
+function drawFallingPetals(){
+  const fadeIn = smooth((bloomT - 3.0) / 1.6);
+  if(fadeIn <= 0.01) return;
+  for(const p of fallingPetals){
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    ctx.globalAlpha = p.alpha * fadeIn;
+    ctx.beginPath();
+    ctx.moveTo(0, -p.size * 0.6);
+    ctx.bezierCurveTo(p.size * 0.62, -p.size * 0.3, p.size * 0.5, p.size * 0.45, 0, p.size * 0.62);
+    ctx.bezierCurveTo(-p.size * 0.5, p.size * 0.45, -p.size * 0.62, -p.size * 0.3, 0, -p.size * 0.6);
+    ctx.fillStyle = `hsl(${p.hue} 88% 66%)`;
+    ctx.fill();
+    ctx.strokeStyle = `hsla(${p.hue} 95% 86% / 0.8)`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- Zoom / pan / slow-motion ----------
+let zoom = 1, panX = 0, panY = 0;
+let resetAnim = null;
+const pointers = new Map();
+const ignoreDrag = new Set();
+let pinchPrev = null;
+let lastTapAt = 0, lastTapX = 0, lastTapY = 0;
+
+function clampPan(){
+  panX = clamp(panX, W * (1 - zoom), 0);
+  panY = clamp(panY, H * (1 - zoom), 0);
+  if(zoom <= 1.001){ zoom = 1; panX = 0; panY = 0; }
+}
+function zoomAt(screenX, screenY, newZoom){
+  newZoom = clamp(newZoom, 1, 4);
+  const worldX = (screenX - panX) / zoom;
+  const worldY = (screenY - panY) / zoom;
+  zoom = newZoom;
+  panX = screenX - worldX * zoom;
+  panY = screenY - worldY * zoom;
+  clampPan();
+}
+function resetZoom(){
+  resetAnim = { start: performance.now(), fromZoom: zoom, fromPanX: panX, fromPanY: panY };
+}
+canvas.addEventListener("pointerdown", e => {
+  resetAnim = null;
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if(pointers.size === 2){
+    const [a, b] = [...pointers.values()];
+    pinchPrev = { midX: (a.x + b.x) / 2, midY: (a.y + b.y) / 2,
+                  dist: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)) };
+  } else pinchPrev = null;
+  const now = performance.now();
+  if(pointers.size === 1 && now - lastTapAt < 330 &&
+     Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 44){
+    lastTapAt = 0;
+    ignoreDrag.add(e.pointerId);
+    resetZoom();
+  } else if(pointers.size === 1){
+    lastTapAt = now; lastTapX = e.clientX; lastTapY = e.clientY;
+  }
+});
+canvas.addEventListener("pointermove", e => {
+  const prev = pointers.get(e.pointerId);
+  if(!prev) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if(pointers.size === 2){
+    const [a, b] = [...pointers.values()];
+    const midX = (a.x + b.x) / 2, midY = (a.y + b.y) / 2;
+    const dist = Math.max(10, Math.hypot(a.x - b.x, a.y - b.y));
+    if(pinchPrev){
+      // Keep the world point under the previous midpoint under the new one.
+      const worldX = (pinchPrev.midX - panX) / zoom;
+      const worldY = (pinchPrev.midY - panY) / zoom;
+      zoom = clamp(zoom * dist / pinchPrev.dist, 1, 4);
+      panX = midX - worldX * zoom;
+      panY = midY - worldY * zoom;
+      clampPan();
+    }
+    pinchPrev = { midX, midY, dist };
+  } else if(pointers.size === 1 && !ignoreDrag.has(e.pointerId) && zoom > 1){
+    panX += e.clientX - prev.x;
+    panY += e.clientY - prev.y;
+    clampPan();
+  }
+});
+function endPointer(e){
+  pointers.delete(e.pointerId);
+  ignoreDrag.delete(e.pointerId);
+  pinchPrev = null;
+}
+canvas.addEventListener("pointerup", endPointer);
+canvas.addEventListener("pointercancel", endPointer);
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  resetAnim = null;
+  zoomAt(e.clientX, e.clientY, zoom * Math.exp(-e.deltaY * 0.0016));
+}, { passive: false });
+canvas.addEventListener("dblclick", e => { e.preventDefault(); resetZoom(); });
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+document.getElementById("replay").addEventListener("click", () => {
+  bloomT = 0;
+  for(const p of particles){ p.fx = Math.random(); p.fy = Math.random(); }
+  resetZoom();
+});
+
+// ---------- Resize ----------
 function resize(){
+  const oldW = W, oldH = H;
   DPR = Math.min(devicePixelRatio || 1, 2);
   W = innerWidth; H = innerHeight;
   canvas.width = Math.round(W * DPR);
   canvas.height = Math.round(H * DPR);
   canvas.style.width = W + "px";
   canvas.style.height = H + "px";
-  computeLayout();
-  // Targets live in unit space, so an ordinary resize (including the
-  // mobile URL bar showing/hiding) only re-lays-out — no reshuffle,
-  // no teleporting particles. Rebuild only when the density class
-  // actually changes, keeping the current point in the timeline.
-  const mobile = Math.min(W, H) < 640;
-  if(builtForMobile !== mobile){
-    builtForMobile = mobile;
-    build(mobile);
-    seedMotes();
+  buildScene();
+  if(!butterflies.length) initButterflies();
+  else for(const b of butterflies){
+    if(oldW && oldH){ b.x *= W / oldW; b.y *= H / oldH; }
+    b.target = roseWaypoint();
+    if(b.state === "land"){ b.state = "fly"; }
   }
+  if(!fallingPetals.length) initFallingPetals();
+  clampPan();
 }
 let resizeTimer = 0;
 addEventListener("resize", () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(resize, 90);
-  computeLayout();   // stay centred immediately; canvas resize is debounced
+  resizeTimer = setTimeout(resize, 120);
 });
 resize();
-if(reduced) startTime = performance.now() - FINAL_T * 1000;
 
-function resetState(){
-  startTime = performance.now();
-  parX = parY = targetParX = targetParY = 0;
-  dragging = false;
-  seedMotes();
-  for(const p of particles){ p.fx = Math.random(); p.fy = Math.random(); }
+// ---------- Drawing ----------
+function visibleWorld(){
+  const m = 70;
+  return { x0: -panX / zoom - m, y0: -panY / zoom - m,
+           x1: (W - panX) / zoom + m, y1: (H - panY) / zoom + m };
 }
-document.getElementById("replay").addEventListener("click", resetState);
-
-canvas.addEventListener("pointerdown", e => {
-  dragging = true; lastX = e.clientX; lastY = e.clientY;
-  canvas.setPointerCapture(e.pointerId);
-});
-canvas.addEventListener("pointermove", e => {
-  if(!dragging) return;
-  targetParX = clamp(targetParX + (e.clientX - lastX) * 0.12, -26, 26);
-  targetParY = clamp(targetParY + (e.clientY - lastY) * 0.08, -16, 16);
-  lastX = e.clientX; lastY = e.clientY;
-});
-["pointerup", "pointercancel"].forEach(ev => canvas.addEventListener(ev, () => {
-  dragging = false; targetParX = 0; targetParY = 0;
-}));
-
-// Keep the timeline honest when the tab is hidden and shown again.
-let hiddenAt = 0;
-document.addEventListener("visibilitychange", () => {
-  if(document.hidden) hiddenAt = performance.now();
-  else if(hiddenAt){ startTime += performance.now() - hiddenAt; hiddenAt = 0; }
-});
-
-// ---- Timeline ----
-// 0.0–2.35s  gather: scattered words fly into a bud (stem words to the base)
-// 1.5–3.2s   stem grows up from the base to meet the bud; leaves unfold
-// 2.7–5.9s   bloom: outer petals first, then mid, inner, golden centre
-// after      gentle sway / breathing
-function layerBloom(t, layerIdx){
-  const at = layerIdx < 3 ? LAYERS[layerIdx].bloomAt : 3.45;
-  return easeInOut((t - at) / 2.4);
+function drawBackground(){
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "#1b0a24");
+  bg.addColorStop(0.45, "#140a1c");
+  bg.addColorStop(0.78, "#0a160f");
+  bg.addColorStop(1, "#06120a");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  // Soft glow behind the main rose + a green wash over the ground.
+  const main = roses[roses.length - 1];
+  let g = ctx.createRadialGradient(main.x, main.y, 0, main.x, main.y, mainR * 2.3);
+  g.addColorStop(0, "rgba(255,90,160,0.30)");
+  g.addColorStop(0.55, "rgba(200,60,130,0.13)");
+  g.addColorStop(1, "rgba(200,60,130,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  g = ctx.createRadialGradient(W / 2, H * 1.02, 0, W / 2, H * 1.02, W * 0.75);
+  g.addColorStop(0, "rgba(70,200,110,0.20)");
+  g.addColorStop(1, "rgba(70,200,110,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  for(const b of bokeh){
+    ctx.fillStyle = `hsla(${b.hue} 85% 72% / ${b.a})`;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+  }
+  for(const m of motes){
+    ctx.globalAlpha = reduced ? 0.22 : 0.14 + 0.38 * Math.abs(Math.sin(animT * 0.9 + m.tw));
+    ctx.fillStyle = "#ffe3f0";
+    ctx.beginPath();
+    ctx.arc(m.x * W, ((m.y - animT * m.drift) % 1 + 1) % 1 * H, m.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
-function stemGrow(t){ return easeInOut((t - 1.5) / 1.7); }
-
-function particlePose(p, t){
-  const { cx, cy, R } = layout;
-  const scatterX = (p.fx * W - cx) / R;
-  const scatterY = (p.fy * H - cy) / R;
-  const gather = easeInOut((t - p.delay) / 1.9);
-  const intro = 0.35 + 0.65 * smooth(t / 0.45);
-  let x, y, rot, alpha, sizePhase;
-
-  if(p.kind === "stem"){
-    // Ride the growth front up from the base, then stay where planted.
-    const front = stemPoint(1 - Math.min(stemGrow(t), p.stemS));
-    x = lerp(scatterX, front.x, gather);
-    y = lerp(scatterY, front.y, gather);
-    rot = p.rot;
-    alpha = p.alphaMul * intro;
-    sizePhase = 0.85 + 0.15 * stemGrow(t);
-  } else if(p.kind === "leaf"){
-    const attach = stemPoint(p.leaf.attachT);
-    const unfold = easeOut((t - p.leaf.unfoldAt) / 1.3);
-    x = lerp(lerp(scatterX, attach.x, gather), p.tx, unfold);
-    y = lerp(lerp(scatterY, attach.y, gather), p.ty, unfold);
-    rot = p.rot;
-    alpha = p.alphaMul * intro * (0.35 + 0.65 * unfold);
-    sizePhase = 0.8 + 0.2 * unfold;
-  } else {
-    // Head (petals + centre): scatter -> bud -> open, one continuous
-    // path. The bud swells slightly while it waits to open.
-    const bloom = easeInOut((t - p.bloomDelay) / 2.4);
-    const swell = 1 + 0.07 * smooth((t - 2.3) / 0.5) * (1 - bloom);
-    const budX = p.budX * swell, budY = -0.04 + (p.budY + 0.04) * swell;
-    const gx = lerp(scatterX, budX, gather);
-    const gy = lerp(scatterY, budY, gather);
-    x = lerp(gx, p.tx, bloom);
-    y = lerp(gy, p.ty, bloom);
-    // A small outward bow mid-bloom so petals arc open, not slide.
-    const bow = Math.sin(Math.PI * bloom) * 0.05;
-    const rr = Math.hypot(p.tx, p.ty) || 1;
-    x += (p.tx / rr) * bow; y += (p.ty / rr) * bow;
-    rot = angleLerp(p.budRot, p.rot, bloom);
-    alpha = p.alphaMul * intro * (0.65 + 0.35 * bloom);
-    sizePhase = 0.82 + 0.18 * bloom;
-    // Breathing sway, growing in with the bloom so it never jumps.
-    if(!reduced && bloom > 0){
-      const swayA = Math.sin(t * 0.7 + p.sway * 0.15) * 0.012 * bloom;
-      const cos = Math.cos(swayA), sin = Math.sin(swayA);
-      const rx = x * cos - y * sin, ry = x * sin + y * cos;
-      x = rx; y = ry; rot += swayA;
+function drawGround(front){
+  if(!front){
+    const g = ctx.createLinearGradient(0, groundY - H * 0.03, 0, H);
+    g.addColorStop(0, "rgba(24,64,34,0)");
+    g.addColorStop(0.35, "#14301d");
+    g.addColorStop(1, "#081a0e");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, groundY - H * 0.03, W, H - groundY + H * 0.03);
+    ctx.fillStyle = "#1d4026";
+    ctx.beginPath();
+    ctx.ellipse(W / 2, groundY + H * 0.055, W * 0.46, H * 0.055, 0, 0, Math.PI * 2);
+    ctx.fill();
+    for(const f of groundFlowers){
+      ctx.fillStyle = `hsl(${f.hue} 90% 74%)`;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "hsl(45 95% 70%)";
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 0.4, 0, Math.PI * 2); ctx.fill();
     }
   }
-  return { x, y, rot, alpha, sizePhase };
+  const view = visibleWorld();
+  ctx.lineCap = "round";
+  for(const blade of grass){
+    if(blade.front !== front) continue;
+    if(blade.x < view.x0 || blade.x > view.x1) continue;
+    const sway = reduced ? 0 : Math.sin(animT * 1.3 + blade.phase) * 4;
+    ctx.strokeStyle = `hsl(${blade.hue} 62% ${blade.light}%)`;
+    ctx.lineWidth = blade.width;
+    ctx.beginPath();
+    ctx.moveTo(blade.x, H + 2);
+    ctx.quadraticCurveTo(blade.x + blade.lean * 0.3, H - blade.h * 0.6,
+                         blade.x + blade.lean + sway, H - blade.h);
+    ctx.stroke();
+  }
 }
-
-function petalPath(angle, len, halfWid, bloom){
-  const { cx, cy, R } = layout;
-  const d = wrapAngle(angle + Math.PI / 2);
-  const aNow = -Math.PI / 2 + d * lerp(0.38, 1, bloom);
-  const lenNow = len * lerp(0.30, 1, bloom);
-  const hwNow = halfWid * lerp(0.42, 1, bloom);
+function drawBranches(){
+  ctx.lineCap = "round";
+  for(const b of branches){
+    const g = easeInOut((bloomT - b.growAt) / 1.7);
+    if(g <= 0.01) continue;
+    const steps = 20;
+    for(let i = 0; i < steps; i++){
+      const t0 = (i / steps) * g, t1 = ((i + 1) / steps) * g;
+      const p0 = quadPoint(b, t0), p1 = quadPoint(b, t1);
+      ctx.strokeStyle = "#1e4d2a";
+      ctx.lineWidth = Math.max(2, b.width * (1 - t0 * 0.72));
+      ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+      ctx.strokeStyle = "rgba(120,220,150,0.35)";
+      ctx.lineWidth = Math.max(1, b.width * 0.32 * (1 - t0 * 0.72));
+      ctx.beginPath();
+      ctx.moveTo(p0.x - b.width * 0.16, p0.y);
+      ctx.lineTo(p1.x - b.width * 0.16, p1.y);
+      ctx.stroke();
+    }
+    // Sepals: little green star cupping each rose.
+    if(g > 0.92){
+      const rose = b.rose;
+      ctx.fillStyle = "hsl(140 55% 30%)";
+      for(let i = 0; i < 5; i++){
+        const a = Math.PI * (0.15 + i * 0.175);
+        const sx = rose.x + Math.cos(a) * rose.r * 0.34;
+        const sy = rose.y + Math.sin(a) * rose.r * 0.34;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(a + Math.PI / 2);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(rose.r * 0.09, rose.r * 0.16, 0, rose.r * 0.34);
+        ctx.quadraticCurveTo(-rose.r * 0.09, rose.r * 0.16, 0, 0);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+}
+function leafPath(leaf, scale){
+  const len = leaf.len * scale, wid = leaf.wid * scale;
+  const dx = Math.cos(leaf.angle), dy = Math.sin(leaf.angle);
+  const tipX = leaf.x + dx * len, tipY = leaf.y + dy * len;
+  ctx.beginPath();
+  ctx.moveTo(leaf.x, leaf.y);
+  ctx.bezierCurveTo(
+    leaf.x + dx * len * 0.3 - dy * wid, leaf.y + dy * len * 0.3 + dx * wid,
+    leaf.x + dx * len * 0.75 - dy * wid * 0.8, leaf.y + dy * len * 0.75 + dx * wid * 0.8,
+    tipX, tipY);
+  ctx.bezierCurveTo(
+    leaf.x + dx * len * 0.75 + dy * wid * 0.8, leaf.y + dy * len * 0.75 - dx * wid * 0.8,
+    leaf.x + dx * len * 0.3 + dy * wid, leaf.y + dy * len * 0.3 - dx * wid,
+    leaf.x, leaf.y);
+  ctx.closePath();
+  return { tipX, tipY };
+}
+function drawLeaves(){
+  const view = visibleWorld();
+  for(const leaf of leaves){
+    const unfold = easeOut((bloomT - leaf.unfoldAt) / 1.4);
+    if(unfold <= 0.01) continue;
+    if(leaf.x < view.x0 - leaf.len || leaf.x > view.x1 + leaf.len ||
+       leaf.y < view.y0 - leaf.len || leaf.y > view.y1 + leaf.len) continue;
+    const { tipX, tipY } = leafPath(leaf, 0.25 + 0.75 * unfold);
+    ctx.fillStyle = `hsla(${leaf.hue} 58% 25% / ${0.94 * unfold})`;
+    ctx.fill();
+    ctx.strokeStyle = `hsla(${leaf.hue + 8} 70% 56% / ${0.85 * unfold})`;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.strokeStyle = `hsla(${leaf.hue + 10} 65% 48% / ${0.7 * unfold})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(leaf.x, leaf.y);
+    ctx.quadraticCurveTo((leaf.x + tipX) / 2 - Math.sin(leaf.angle) * leaf.wid * 0.12,
+                         (leaf.y + tipY) / 2 + Math.cos(leaf.angle) * leaf.wid * 0.12,
+                         tipX, tipY);
+    ctx.stroke();
+  }
+}
+function petalPath(def, bloom){
+  const rose = def.rose;
+  const d = wrapAngle(def.angle + Math.PI / 2);
+  const aNow = -Math.PI / 2 + d * lerp(0.36, 1, bloom);
+  const lenNow = def.len * rose.r * lerp(0.34, 1, bloom);
+  const hwNow = def.halfWid * rose.r * lerp(0.45, 1, bloom);
   const dx = Math.cos(aNow), dy = Math.sin(aNow);
-  const steps = 14;
+  const steps = 12;
   ctx.beginPath();
   for(let side = 1; side >= -1; side -= 2){
     for(let i = 0; i <= steps; i++){
       const u = side === 1 ? i / steps : 1 - i / steps;
-      const along = 0.10 + u * (lenNow - 0.10);
+      const along = rose.r * 0.06 + u * (lenNow - rose.r * 0.06);
       const across = side * petalHalfWidth(u, hwNow);
-      const px = cx + (dx * along - dy * across) * R;
-      const py = cy + (dy * along + dx * across) * R;
+      const px = rose.x + dx * along - dy * across;
+      const py = rose.y + dy * along + dx * across;
       if(side === 1 && i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
   }
   ctx.closePath();
 }
-
-// Faint silhouettes under the words: the text forms the flower, these
-// just keep each petal / leaf / the centre readable as a shape.
-function drawSilhouettes(t, alphaScale){
-  const { cx, cy, R } = layout;
-  const budForm = smooth((t - 0.9) / 1.3);
-  if(budForm <= 0.01) return;
-
-  // Stem (partial while growing) + leaves — skipped in the reflection.
-  if(alphaScale === 1){
-    const g = stemGrow(t);
-    if(g > 0.01){
-      ctx.save();
-      ctx.strokeStyle = "hsla(135 55% 42% / 0.55)";
-      ctx.lineWidth = Math.max(3, R * 0.022);
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      const steps = 24;
-      for(let i = 0; i <= steps; i++){
-        const pt = stemPoint(1 - (i / steps) * g);
-        const px = cx + pt.x * R, py = cy + pt.y * R;
-        if(i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-      }
-      ctx.stroke();
-      ctx.restore();
-    }
-    for(const leaf of LEAVES){
-      const unfold = easeOut((t - leaf.unfoldAt) / 1.3);
-      if(unfold <= 0.01) continue;
-      const attach = stemPoint(leaf.attachT);
-      ctx.save();
-      ctx.beginPath();
-      const steps = 12;
-      for(let side = 1; side >= -1; side -= 2){
-        for(let i = 0; i <= steps; i++){
-          const u = side === 1 ? i / steps : 1 - i / steps;
-          const across = side * petalHalfWidth(u, leaf.halfWid);
-          const fx = attach.x + leaf.dirX * u * leaf.len - leaf.dirY * across;
-          const fy = attach.y + leaf.dirY * u * leaf.len + leaf.dirX * across;
-          const px = cx + lerp(attach.x, fx, unfold) * R;
-          const py = cy + lerp(attach.y, fy, unfold) * R;
-          if(side === 1 && i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        }
-      }
-      ctx.closePath();
-      ctx.fillStyle = `hsla(135 55% 34% / ${0.20 * unfold})`;
-      ctx.fill();
-      ctx.strokeStyle = `hsla(140 60% 55% / ${0.35 * unfold})`;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.restore();
-    }
-  }
-
+function drawRoses(){
+  const view = visibleWorld();
+  // petalDefs were built small roses first, main last: main draws on top.
   for(const def of petalDefs){
-    const bloom = layerBloom(t, def.layer);
-    petalPath(def.angle, def.len, def.halfWid, bloom);
-    const fillA = [0.13, 0.16, 0.20][def.layer] * budForm * alphaScale;
-    ctx.fillStyle = `hsla(${def.hue} 85% ${def.light}% / ${fillA})`;
+    const rose = def.rose;
+    if(rose.x + rose.r < view.x0 || rose.x - rose.r > view.x1 ||
+       rose.y + rose.r < view.y0 || rose.y - rose.r > view.y1) continue;
+    const budForm = smooth((bloomT - (rose.bloomAt - 1.7)) / 1.3);
+    if(budForm <= 0.01) continue;
+    const bloom = easeInOut((bloomT - (rose.bloomAt + def.layer * 0.30)) / 2.2);
+    petalPath(def, bloom);
+    ctx.fillStyle = `hsla(${def.hue} 86% ${def.light}% / ${0.96 * budForm})`;
     ctx.fill();
-    ctx.strokeStyle = `hsla(${def.hue} 90% ${def.light + 16}% / ${0.32 * budForm * alphaScale})`;
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = `hsla(${def.hue + 6} 95% ${def.light + 30}% / ${0.9 * budForm})`;
+    ctx.lineWidth = def.layer === 0 ? 2 : 1.4;
     ctx.stroke();
   }
-
-  // Golden centre disc.
-  const centreBloom = layerBloom(t, 3);
-  const discR = R * 0.205 * lerp(0.45, 1, Math.max(budForm * 0.6, centreBloom));
-  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, discR);
-  grad.addColorStop(0, `hsla(46 98% 68% / ${0.95 * budForm * alphaScale})`);
-  grad.addColorStop(0.75, `hsla(40 94% 54% / ${0.9 * budForm * alphaScale})`);
-  grad.addColorStop(1, `hsla(34 90% 42% / ${0.85 * budForm * alphaScale})`);
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(cx, cy, discR, 0, Math.PI * 2);
-  ctx.fill();
+  // Cores + stamens.
+  for(const rose of roses){
+    const budForm = smooth((bloomT - (rose.bloomAt - 1.7)) / 1.3);
+    if(budForm <= 0.01) continue;
+    const bloom = easeInOut((bloomT - (rose.bloomAt + 1.15)) / 2.2);
+    const coreR = rose.r * 0.175 * lerp(0.5, 1, bloom);
+    const g = ctx.createRadialGradient(rose.x, rose.y, 0, rose.x, rose.y, coreR);
+    g.addColorStop(0, `hsla(${rose.hue + 16} 88% 46% / ${budForm})`);
+    g.addColorStop(1, `hsla(${rose.hue - 4} 85% 28% / ${budForm})`);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(rose.x, rose.y, coreR, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = `hsla(${rose.hue + 10} 95% 72% / ${0.8 * budForm})`;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = `hsla(46 96% 72% / ${0.9 * budForm * bloom})`;
+    for(let i = 0; i < 9; i++){
+      const a = i / 9 * Math.PI * 2 + rose.hue;
+      ctx.beginPath();
+      ctx.arc(rose.x + Math.cos(a) * coreR * 0.72, rose.y + Math.sin(a) * coreR * 0.72,
+              Math.max(1.1, rose.r * 0.014), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 }
-
-function drawParticles(t, opts){
-  const { cx, cy, R } = layout;
-  const baseSize = clamp(R * 0.054, 9.5, 14);
+function particlePose(p){
+  const gather = easeInOut((bloomT - p.delay) / 1.9);
+  const intro = 0.3 + 0.7 * smooth(bloomT / 0.45);
+  const scatterX = p.fx * W, scatterY = p.fy * H;
+  let x, y, rot, alpha = p.alphaMul * intro, sizePhase = 1;
+  if(p.kind === "stem"){
+    const g = easeInOut((bloomT - p.branch.growAt) / 1.7);
+    x = lerp(scatterX, p.tx, gather);
+    y = lerp(scatterY, p.ty, gather);
+    rot = p.rot;
+    alpha *= 0.25 + 0.75 * g;
+    sizePhase = 0.85 + 0.15 * g;
+  } else if(p.kind === "leaf"){
+    const leaf = p.leaf;
+    const unfold = easeOut((bloomT - leaf.unfoldAt) / 1.4);
+    const attachX = leaf.x + Math.cos(leaf.angle) * leaf.len * 0.12;
+    const attachY = leaf.y + Math.sin(leaf.angle) * leaf.len * 0.12;
+    x = lerp(lerp(scatterX, attachX, gather), p.tx, unfold);
+    y = lerp(lerp(scatterY, attachY, gather), p.ty, unfold);
+    rot = p.rot;
+    alpha *= 0.3 + 0.7 * unfold;
+    sizePhase = 0.8 + 0.2 * unfold;
+  } else {
+    const bloom = easeInOut((bloomT - p.bloomDelay) / 2.2);
+    const gx = lerp(scatterX, p.budX, gather);
+    const gy = lerp(scatterY, p.budY, gather);
+    x = lerp(gx, p.tx, bloom);
+    y = lerp(gy, p.ty, bloom);
+    // Small outward bow mid-bloom so petals arc open instead of sliding.
+    const bow = Math.sin(Math.PI * bloom) * p.rose.r * 0.045;
+    const rx = p.tx - p.rose.x, ry = p.ty - p.rose.y;
+    const rr = Math.hypot(rx, ry) || 1;
+    x += rx / rr * bow; y += ry / rr * bow;
+    rot = angleLerp(p.budRot, p.rot, bloom);
+    alpha *= 0.7 + 0.3 * bloom;
+    sizePhase = 0.84 + 0.16 * bloom;
+  }
+  return { x, y, rot, alpha, sizePhase };
+}
+function drawWords(){
+  const view = visibleWorld();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  let headIndex = 0;
+  let lastFont = "";
   for(const p of particles){
-    const isHead = p.kind === "petal" || p.kind === "centre";
-    if(opts.reflection){
-      // Head only in the reflection — no stem/leaf text to make a mess —
-      // and only once it has formed; every other word keeps it clean.
-      if(!isHead) continue;
-      if((headIndex++ & 1) === 1) continue;
-    }
-    const pose = particlePose(p, t);
-    const alpha = pose.alpha * opts.alphaScale;
-    if(alpha <= 0.01) continue;
-    const par = isHead ? 1 : 0.45;
-    const x = cx + pose.x * R + parX * par * (opts.reflection ? 0.6 : 1);
-    const y = cy + pose.y * R + (opts.reflection ? 0 : parY * par);
+    const pose = particlePose(p);
+    if(pose.alpha <= 0.015) continue;
+    if(pose.x < view.x0 || pose.x > view.x1 || pose.y < view.y0 || pose.y > view.y1) continue;
+    const size = Math.round(p.fontSize * pose.sizePhase * 2) / 2;
+    const font = `600 ${size}px Georgia,"Noto Serif","Noto Sans Bengali",serif`;
+    if(font !== lastFont){ ctx.font = font; lastFont = font; }
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(pose.x, pose.y);
     ctx.rotate(pose.rot);
-    ctx.globalAlpha = clamp(alpha, 0, 1);
-    ctx.font = `${(baseSize * p.sizeMul * pose.sizePhase).toFixed(1)}px Georgia,"Noto Serif","Noto Sans Bengali",serif`;
+    ctx.globalAlpha = clamp(pose.alpha, 0, 1);
     ctx.fillStyle = p.color;
     ctx.fillText(p.word, 0, 0);
     ctx.restore();
   }
   ctx.globalAlpha = 1;
 }
-
-let last = performance.now();
-function frame(now){
-  const dt = Math.min((now - last) / 1000, 0.05); last = now;
-  const t = reduced ? FINAL_T : (now - startTime) / 1000;
-  const k = 1 - Math.exp(-dt * 6);      // frame-rate independent easing
-  parX += (targetParX - parX) * k;
-  parY += (targetParY - parY) * k;
-
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  const bg = ctx.createRadialGradient(W / 2, H * 0.42, 0, W / 2, H * 0.42, Math.max(W, H) * 0.8);
-  bg.addColorStop(0, "#1c0716"); bg.addColorStop(0.5, "#0d0310"); bg.addColorStop(1, "#040108");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-
-  // Drifting pollen motes (still, under reduced motion).
-  for(const m of motes){
-    if(!reduced){
-      m.y -= m.drift * dt;
-      if(m.y < -0.02){ m.y = 1.02; m.x = Math.random(); }
-    }
-    ctx.globalAlpha = reduced ? 0.25 : 0.16 + 0.4 * Math.abs(Math.sin(t * 0.8 + m.tw));
-    ctx.fillStyle = "#ffd9ea";
-    ctx.beginPath();
-    ctx.arc(m.x * W + parX * 0.3, m.y * H, m.r, 0, Math.PI * 2);
-    ctx.fill();
+function drawSparkles(){
+  for(const sp of sparkles){
+    const t = sp.life / sp.max;
+    ctx.globalAlpha = (1 - t) * 0.85;
+    ctx.fillStyle = `hsl(${sp.hue} 95% 82%)`;
+    ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.r * (1 - t * 0.5), 0, Math.PI * 2); ctx.fill();
   }
   ctx.globalAlpha = 1;
+}
 
-  const { mirrorY, reflH } = layout;
+// ---------- Main loop ----------
+let lastReal = performance.now();
+let badgeText = "";
+function frame(now){
+  const dtReal = Math.min((now - lastReal) / 1000, 0.05);
+  lastReal = now;
 
-  // Reflection: head only, vertically squashed about the mirror line,
-  // hard-clipped to its band and faded out downward — it can never
-  // reach the button or tangle with the stem.
-  const reflIn = smooth((t - 2.4) / 1.6);
-  if(reflIn > 0.01){
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, mirrorY, W, reflH);
-    ctx.clip();
-    ctx.translate(0, mirrorY * (1 + REFL_SQUASH));
-    ctx.scale(1, -REFL_SQUASH);
-    drawSilhouettes(t, 0.55 * reflIn);
-    drawParticles(t, { reflection: true, alphaScale: 0.20 * reflIn });
-    ctx.restore();
-    const fade = ctx.createLinearGradient(0, mirrorY, 0, mirrorY + reflH);
-    fade.addColorStop(0, "rgba(6,2,9,0)");
-    fade.addColorStop(1, "rgba(6,2,9,0.94)");
-    ctx.fillStyle = fade;
-    ctx.fillRect(0, mirrorY, W, reflH);
-    ctx.fillStyle = "rgba(255,190,220,0.14)";
-    ctx.fillRect(W * 0.14, mirrorY, W * 0.72, 1);
+  // Zoom-reset animation runs in real time, unaffected by slow-motion.
+  if(resetAnim){
+    const t = clamp((now - resetAnim.start) / 380, 0, 1);
+    const e = easeOut(t);
+    zoom = lerp(resetAnim.fromZoom, 1, e);
+    panX = lerp(resetAnim.fromPanX, 0, e);
+    panY = lerp(resetAnim.fromPanY, 0, e);
+    if(t >= 1){ resetAnim = null; clampPan(); }
   }
 
-  drawSilhouettes(t, 1);
-  drawParticles(t, { reflection: false, alphaScale: 1 });
+  // Slow-motion: zoomed in or holding a finger/mouse down eases the
+  // whole world (bloom, butterflies, falling petals) to ~0.15x so the
+  // species words can be read; releasing eases back to full speed.
+  const slowTarget = (zoom > 1.2 || pointers.size > 0) ? 0.15 : 1;
+  timeScale += (slowTarget - timeScale) * (1 - Math.exp(-dtReal * 4.5));
+  const dt = dtReal * timeScale;
+  animT += dt;
+  if(!reduced) bloomT = Math.min(bloomT + dt, FINAL_T + 60);
+  else bloomT = FINAL_T;
+
+  updateButterflies(dt);
+  updateFallingPetals(dt);
+
+  const badge = zoom > 1.05
+    ? `${zoom.toFixed(1)}× · slow motion — double-tap to reset`
+    : pointers.size > 0 ? "slow motion" : "";
+  if(badge !== badgeText){
+    badgeText = badge;
+    badgeEl.textContent = badge;
+    badgeEl.classList.toggle("on", !!badge);
+  }
+
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.translate(panX, panY);
+  ctx.scale(zoom, zoom);
+
+  drawBackground();
+  drawGround(false);
+
+  // The whole bush sways very gently around its base once bloomed.
+  ctx.save();
+  if(!reduced){
+    const sway = Math.sin(animT * 0.55) * 0.0055 * smooth((bloomT - 3) / 2);
+    ctx.translate(baseX, groundY);
+    ctx.rotate(sway);
+    ctx.translate(-baseX, -groundY);
+  }
+  drawBranches();
+  drawLeaves();
+  drawRoses();
+  drawWords();
+  ctx.restore();
+
+  drawFallingPetals();
+  drawSparkles();
+  for(const b of butterflies) drawButterfly(b);
+  drawGround(true);
+
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
