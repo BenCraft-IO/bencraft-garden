@@ -15,27 +15,39 @@
     background:linear-gradient(180deg,rgba(1,2,14,.75),transparent)}
   .hud h1{font-size:clamp(24px,5.5vw,40px);letter-spacing:.04em;text-shadow:0 0 26px rgba(140,160,255,.8)}
   .hud .sub{font-style:italic;opacity:.85;font-size:clamp(12px,2.8vw,15px);margin-top:2px}
-  #scaleBox{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;text-align:center;pointer-events:none;
-    background:rgba(8,10,34,.55);border:1px solid rgba(160,175,255,.35);border-radius:16px;padding:8px 20px;backdrop-filter:blur(6px)}
+  #dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));
+    width:min(560px,calc(100vw - 20px));background:rgba(7,10,34,.78);border:1px solid rgba(160,175,255,.4);
+    border-radius:22px;padding:10px 14px 12px;backdrop-filter:blur(12px);box-shadow:0 12px 40px rgba(0,0,0,.55);z-index:5}
+  #scaleBox{text-align:center;pointer-events:none}
   #scaleName{font-size:clamp(17px,4vw,23px);font-weight:800;letter-spacing:.06em;text-shadow:0 0 16px rgba(150,170,255,.9)}
   #scaleSize{font-size:13px;opacity:.85;margin-top:1px}
   #dots{display:flex;gap:7px;justify-content:center;margin-top:7px}
   #dots span{width:8px;height:8px;border-radius:50%;background:rgba(200,210,255,.28);transition:all .3s}
   #dots span.on{background:#cdd8ff;box-shadow:0 0 10px #9db4ff;transform:scale(1.35)}
-  .bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(12px + env(safe-area-inset-bottom));
-    display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;
-    background:linear-gradient(0deg,rgba(1,2,14,.82),transparent)}
+  .row{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:9px}
+  .row .grow{flex:1}
+  .round{width:44px;height:44px;padding:0;font-size:22px;flex:0 0 auto}
+  .compact{padding:9px 14px;font-size:13.5px}
+  #infoCard{position:fixed;left:50%;top:16%;transform:translate(-50%,-14px);width:min(430px,calc(100vw - 32px));
+    background:linear-gradient(160deg,rgba(16,22,64,.92),rgba(8,10,38,.9));border:1px solid rgba(170,190,255,.55);
+    border-radius:20px;padding:16px 18px 14px;z-index:6;opacity:0;pointer-events:none;transition:all .55s cubic-bezier(.2,.9,.25,1);
+    box-shadow:0 18px 50px rgba(0,0,0,.6);backdrop-filter:blur(10px)}
+  #infoCard.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+  #infoCard h2{font-size:21px;letter-spacing:.03em}
+  #infoCard .facts{margin:8px 0 0 18px;font-size:14px;line-height:1.5;opacity:.94}
+  #infoCard .dyk{margin-top:10px;font-size:13.5px;color:#ffe9a8;line-height:1.45}
+  #infoCard .tap{margin-top:8px;font-size:11px;opacity:.6;text-align:right}
   button{pointer-events:auto;border:1px solid rgba(170,185,255,.55);background:rgba(24,30,80,.72);color:#eef1ff;
     font:inherit;font-weight:700;font-size:14px;border-radius:999px;padding:10px 18px;cursor:pointer;
     box-shadow:0 0 18px rgba(110,130,255,.35)}
   button:active{transform:scale(.96)}
-  #zoomRange{width:min(300px,44vw);accent-color:#9db4ff}
-  #volRange{width:84px;accent-color:#ffb7d9}
+  #zoomRange{width:100%;accent-color:#9db4ff;height:28px}
+  #volRange{width:92px;accent-color:#ffb7d9}
   .lbl{font-size:12px;opacity:.85}
-  .hint{position:fixed;left:0;right:0;bottom:158px;text-align:center;font-size:12.5px;opacity:.75;pointer-events:none;
-    text-shadow:0 1px 8px #000}
+  .hint{position:fixed;left:0;right:0;bottom:calc(178px + env(safe-area-inset-bottom));text-align:center;font-size:12px;opacity:.72;pointer-events:none;
+    text-shadow:0 1px 8px #000;padding:0 16px}
   .credit{position:fixed;right:14px;top:14px;font-size:11px;letter-spacing:.28em;opacity:.7;pointer-events:none}
-  @media (max-width:560px){.credit{display:none}.hint{bottom:196px}#scaleBox{bottom:132px}}
+  @media (max-width:560px){.credit{display:none}.hint{bottom:calc(184px + env(safe-area-inset-bottom))}}
 </style>
 </head>
 <body>
@@ -45,20 +57,31 @@
   <div class="sub">from one small blue planet… to everything, and everything beyond</div>
 </div>
 <div class="credit">BENCRAFT-IO</div>
-<div class="hint">pinch / scroll / slide to zoom out through reality · drag to look around · tap a bubble universe ✨</div>
-<div id="scaleBox">
-  <div id="scaleName">Earth</div>
-  <div id="scaleSize">12,742 km across</div>
-  <div id="dots"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<div class="hint">pinch / slide to zoom out through reality · tap planets, galaxies &amp; bubbles for facts ✨</div>
+<div id="infoCard" role="dialog" aria-live="polite">
+  <h2 id="infoTitle">Earth</h2>
+  <ul class="facts" id="infoFacts"></ul>
+  <div class="dyk" id="infoDyk"></div>
+  <div class="tap">tap card to close</div>
 </div>
-<div class="bar">
-  <button id="zoomOutBtn" aria-label="Zoom out">− Zoom out</button>
-  <input id="zoomRange" type="range" min="0" max="500" value="0" aria-label="Zoom through scales">
-  <button id="zoomInBtn" aria-label="Zoom in">Zoom in +</button>
-  <button id="musicBtn">🎵 Music: off</button>
-  <span class="lbl">🔊</span>
-  <input id="volRange" type="range" min="0" max="100" value="70" aria-label="Music volume">
-  <button id="journeyBtn">▶ Journey</button>
+<div id="dock">
+  <div id="scaleBox">
+    <div id="scaleName">Earth</div>
+    <div id="scaleSize">12,742 km across</div>
+    <div id="dots"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
+  <div class="row">
+    <button id="zoomInBtn" class="round" aria-label="Zoom in">+</button>
+    <input id="zoomRange" class="grow" type="range" min="0" max="500" value="0" aria-label="Zoom through scales">
+    <button id="zoomOutBtn" class="round" aria-label="Zoom out">−</button>
+  </div>
+  <div class="row">
+    <button id="journeyBtn" class="compact">▶ Journey</button>
+    <button id="musicBtn" class="compact">🎵 Music: off</button>
+    <button id="gridBtn" class="compact" aria-pressed="false">🧭 Grid</button>
+    <span class="lbl" aria-hidden="true">🔊</span>
+    <input id="volRange" type="range" min="0" max="100" value="70" aria-label="Music volume">
+  </div>
 </div>
 
 <script>
@@ -74,7 +97,7 @@ const isSmall = Math.min(window.innerWidth, window.innerHeight) < 620;
 let W = 0, H = 0, DPR = 1, CX = 0, CY = 0, R = 0;
 
 function resize() {
-  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  DPR = Math.min(window.devicePixelRatio || 1, 2.5);
   W = window.innerWidth; H = window.innerHeight;
   canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
   canvas.style.width = W + "px"; canvas.style.height = H + "px";
@@ -99,7 +122,7 @@ const nebulae = [];
 for (let i = 0; i < 9; i++) nebulae.push({ x: rnd(), y: rnd(), r: rr(0.16, 0.42), hue: [265, 220, 320, 190, 285][i % 5], a: rr(0.05, 0.13) });
 
 /* ---------- Milky Way spiral particles ---------- */
-const GAL_N = isSmall ? 6500 : 14000;
+const GAL_N = isSmall ? 11000 : 24000;
 const galStars = [];
 for (let i = 0; i < GAL_N; i++) {
   const arm = i % 2, t = Math.pow(rnd(), 0.62);           // 0 core -> 1 rim
@@ -109,7 +132,7 @@ for (let i = 0; i < GAL_N; i++) {
   galStars.push({
     x: Math.cos(ang) * rad + Math.cos(ang + 1.57) * spread,
     y: (Math.sin(ang) * rad + Math.sin(ang + 1.57) * spread) * 0.62,
-    s: rr(0.4, 1.5), warm: rnd() < 0.55 - t * 0.3, tw: rr(0, 6.28)
+    s: rr(0.35, 1.35), dust: rnd() < 0.16, warm: rnd() < 0.55 - t * 0.3, tw: rr(0, 6.28)
   });
 }
 /* our sun sits on a minor arm, ~60% out */
@@ -135,6 +158,11 @@ for (let i = 0; i < 27; i++) {
     hue: i === 0 ? 215 : BUB_HUES[i % BUB_HUES.length], ph: rr(0, 6.28), ours: i === 0, sx: 0, sy: 0, sr: 0 });
 }
 const ripples = [];
+const GALAXY_FACTS = {
+  "Milky Way": "Our home galaxy: 100–400 billion stars in a barred spiral ~100,000 light-years wide.",
+  "Andromeda": "2.5 million light-years away and approaching at ~110 km/s — a merger in ~4.5 billion years.",
+  "Triangulum": "Third-largest Local Group galaxy, ~2.7 million light-years away, with no central bulge."
+};
 
 /* ---------- solar system ---------- */
 const planets = [
@@ -147,7 +175,129 @@ const planets = [
   { name: "Uranus",  d: 0.84, s: 0.03,  c: "#9fe3e0", v: 0.23 },
   { name: "Neptune", d: 0.96, s: 0.029, c: "#6a86ff", v: 0.18 }
 ];
+const PLANET_FACTS = {
+  Mercury: "Smallest planet; a year is 88 days, yet one day-night cycle lasts 176 Earth days.",
+  Venus: "Hottest planet (~465°C) under crushing CO₂ clouds; it spins backwards.",
+  Earth: "The only known world with life, liquid-water oceans and an oxygen sky.",
+  Mars: "Home to Olympus Mons, a volcano nearly three times Everest's height.",
+  Jupiter: "A storm, the Great Red Spot, has raged for centuries — wider than Earth.",
+  Saturn: "Its rings span 280,000 km yet are only about 10 metres thick in places.",
+  Uranus: "Knocked on its side — it rolls around the Sun tilted 98°.",
+  Neptune: "Fastest winds in the solar system: up to 2,100 km/h."
+};
 planets.forEach((p, i) => { p.a = i * 0.9 + 0.6; });
+
+/* ---------- Sky Walk layer: named stars, constellations, compass ---------- */
+const SKY_STARS = [
+  { name: "Sirius", x: 0.16, y: 0.66, mag: 3.4, hue: 210, fact: "Brightest star in our sky, 8.6 light-years away — twice the Sun's mass." },
+  { name: "Vega", x: 0.78, y: 0.2, mag: 2.8, hue: 215, fact: "25 light-years away; it was our north star 12,000 years ago and will be again." },
+  { name: "Betelgeuse", x: 0.3, y: 0.34, mag: 3.0, hue: 22, fact: "A red supergiant in Orion, ~700 light-years away — it will one day explode as a supernova." },
+  { name: "Polaris", x: 0.52, y: 0.12, mag: 2.4, hue: 45, fact: "The North Star sits almost exactly above Earth's axis, so it barely moves all night." },
+  { name: "Rigel", x: 0.24, y: 0.52, mag: 2.9, hue: 205, fact: "A blue supergiant ~860 light-years away, shining ~120,000 times brighter than the Sun." },
+  { name: "Antares", x: 0.68, y: 0.62, mag: 2.8, hue: 14, fact: "The red heart of Scorpius — so huge it would swallow Mars' orbit." },
+  { name: "Aldebaran", x: 0.4, y: 0.26, mag: 2.6, hue: 32, fact: "The orange eye of Taurus, 65 light-years away." },
+  { name: "Deneb", x: 0.86, y: 0.34, mag: 2.5, hue: 220, fact: "One of the most luminous stars known, ~2,600 light-years away yet still bright." },
+  { name: "Arcturus", x: 0.6, y: 0.42, mag: 2.7, hue: 36, fact: "An orange giant 37 light-years away, among the brightest stars in the sky." },
+  { name: "Procyon", x: 0.1, y: 0.44, mag: 2.5, hue: 48, fact: "The 'before the dog' star — it rises just before Sirius." }
+];
+const CONSTELLATIONS = [
+  { name: "Orion", pts: [[0.3,0.34],[0.36,0.4],[0.33,0.46],[0.3,0.48],[0.27,0.5],[0.24,0.52],[0.38,0.52]],
+    lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[2,6],[1,6]], fact: "The Hunter — its belt of three stars points to Sirius, the brightest star." },
+  { name: "Ursa Major", pts: [[0.55,0.16],[0.6,0.18],[0.65,0.2],[0.66,0.25],[0.61,0.26],[0.57,0.23],[0.52,0.2]],
+    lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,0]], fact: "The Great Bear — its Plough/Big Dipper stars point straight to Polaris." },
+  { name: "Cassiopeia", pts: [[0.72,0.1],[0.76,0.15],[0.8,0.11],[0.84,0.16],[0.88,0.12]],
+    lines: [[0,1],[1,2],[2,3],[3,4]], fact: "The vain queen's W — it circles Polaris and never sets from northern latitudes." },
+  { name: "Scorpius", pts: [[0.62,0.56],[0.65,0.6],[0.68,0.62],[0.72,0.68],[0.76,0.74],[0.8,0.76],[0.83,0.72]],
+    lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6]], fact: "The Scorpion whose sting killed Orion in myth — so they sit on opposite sides of the sky." },
+  { name: "Leo", pts: [[0.44,0.58],[0.48,0.54],[0.52,0.56],[0.56,0.6],[0.6,0.64],[0.52,0.66]],
+    lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]], fact: "The Lion — Regulus, its heart, sits almost exactly on the Sun's path (ecliptic)." },
+  { name: "Taurus", pts: [[0.36,0.22],[0.4,0.26],[0.44,0.3],[0.4,0.32],[0.34,0.3]],
+    lines: [[0,1],[1,2],[1,3],[3,4]], fact: "The Bull carries the Pleiades — a cluster of young blue stars, the 'Seven Sisters'." }
+];
+let gridOn = false;
+const gridBtn = document.getElementById("gridBtn");
+gridBtn.addEventListener("click", () => {
+  gridOn = !gridOn;
+  gridBtn.setAttribute("aria-pressed", String(gridOn));
+  gridBtn.textContent = gridOn ? "🧭 Grid: on" : "🧭 Grid";
+});
+function drawSkyWalk(t) {
+  /* strongest at Earth stage, fades as we leave home */
+  const a = Math.max(0, 1 - z * 0.85);
+  if (a <= 0.02) return;
+  ctx.save(); ctx.globalAlpha = a;
+  const ox = -panX * 0.35, oy = -panY * 0.2;
+  /* Milky Way band: soft diagonal river of light + dense fine stars */
+  ctx.save(); ctx.translate(CX + ox, CY + oy); ctx.rotate(-0.62);
+  const band = ctx.createLinearGradient(0, -R * 0.22, 0, R * 0.22);
+  band.addColorStop(0, "rgba(170,190,255,0)");
+  band.addColorStop(0.42, "rgba(190,205,255,.13)");
+  band.addColorStop(0.5, "rgba(235,238,255,.20)");
+  band.addColorStop(0.58, "rgba(190,205,255,.13)");
+  band.addColorStop(1, "rgba(170,190,255,0)");
+  ctx.fillStyle = band; ctx.fillRect(-W, -R * 0.22, W * 2, R * 0.44);
+  let bs = 4242;
+  for (let i = 0; i < (isSmall ? 500 : 950); i++) {
+    bs = (bs * 1664525 + 1013904223) >>> 0; const bx = (bs / 4294967296 - 0.5) * W * 1.7;
+    bs = (bs * 1664525 + 1013904223) >>> 0; const by = ((bs / 4294967296) + (bs % 97) / 97 - 1) * R * 0.15;
+    bs = (bs * 1664525 + 1013904223) >>> 0;
+    ctx.fillStyle = "rgba(230,238,255," + (0.25 + (bs % 60) / 100) + ")";
+    ctx.beginPath(); ctx.arc(bx, by, 0.7, 0, 6.283); ctx.fill();
+  }
+  ctx.restore();
+  /* optional celestial grid */
+  if (gridOn) {
+    ctx.strokeStyle = "rgba(140,175,255,.16)"; ctx.lineWidth = 1;
+    for (let gx = -2; gx <= 6; gx++) {
+      const x = ((gx * W / 4 + ox) % W + W) % W;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let gy = 1; gy < 5; gy++) {
+      ctx.beginPath(); ctx.moveTo(0, gy * H / 5 + oy * 0.4); ctx.lineTo(W, gy * H / 5 + oy * 0.4); ctx.stroke();
+    }
+    /* horizon + altitude rings */
+    ctx.strokeStyle = "rgba(140,255,200,.28)";
+    ctx.beginPath(); ctx.moveTo(0, H * 0.86 + oy * 0.4); ctx.lineTo(W, H * 0.86 + oy * 0.4); ctx.stroke();
+    label(W / 2, H * 0.86 + oy * 0.4 - 8, "horizon", a * 0.8, 11, "#9fe8c8");
+  }
+  /* constellations */
+  for (const c of CONSTELLATIONS) {
+    const P = c.pts.map(pt => [pt[0] * W + ox, pt[1] * H + oy]);
+    ctx.strokeStyle = "rgba(150,190,255,.42)"; ctx.lineWidth = 1.1;
+    for (const L of c.lines) { ctx.beginPath(); ctx.moveTo(P[L[0]][0], P[L[0]][1]); ctx.lineTo(P[L[1]][0], P[L[1]][1]); ctx.stroke(); }
+    for (const pt of P) {
+      glow(pt[0], pt[1], 9, 215, 0.5);
+      ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(pt[0], pt[1], 1.9, 0, 6.283); ctx.fill();
+    }
+    const mx = P.reduce((v, pt) => v + pt[0], 0) / P.length;
+    const my = Math.min(...P.map(pt => pt[1])) - 14;
+    label(mx, my, c.name, a * 0.92, 13, "#bcd2ff");
+    if (a > 0.5) hitTargets.push({ x: mx, y: my + 16, r: 46, title: c.name + " constellation", facts: [c.fact], dyk: "" });
+  }
+  /* named bright stars */
+  for (const st of SKY_STARS) {
+    const x = st.x * W + ox, y = st.y * H + oy;
+    const tw = reduced ? 1 : 0.82 + 0.18 * Math.sin(t * 2.6 + st.x * 40);
+    glow(x, y, st.mag * 7 * tw, st.hue, 0.75);
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, st.mag * 0.62 * tw, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = "hsla(" + st.hue + ",95%,88%," + (0.65 * tw) + ")"; ctx.lineWidth = 1;
+    const sp = st.mag * 4.4 * tw;
+    ctx.beginPath(); ctx.moveTo(x - sp, y); ctx.lineTo(x + sp, y); ctx.moveTo(x, y - sp); ctx.lineTo(x, y + sp); ctx.stroke();
+    label(x, y - st.mag * 3.4 - 6, st.name, a, 13, "#eef3ff");
+    if (a > 0.5) hitTargets.push({ x, y, r: 26, title: "★ " + st.name, facts: [st.fact], dyk: "" });
+  }
+  /* compass markers shift with pan */
+  const dirs = [["N", 0.5], ["E", 0.78], ["S", 0.06], ["W", 0.3]];
+  for (const d of dirs) {
+    const x = (((d[1] * W + ox * 1.6) % W) + W) % W;
+    ctx.save(); ctx.globalAlpha = a * 0.9;
+    ctx.fillStyle = "rgba(10,16,52,.72)"; ctx.strokeStyle = "rgba(160,190,255,.6)";
+    ctx.beginPath(); ctx.arc(x, H * 0.86 + oy * 0.4, 15, 0, 6.283); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    label(x, H * 0.86 + oy * 0.4 + 5, d[0], a, 14, d[0] === "N" ? "#ffb7d9" : "#dfe7ff");
+  }
+  ctx.restore();
+}
 
 /* shooting stars */
 const shoots = [];
@@ -157,18 +307,51 @@ function spawnShoot() {
 
 /* ---------- zoom state: z in [0,5], one integer per scale ---------- */
 const LEVELS = [
-  { name: "Earth",               size: "12,742 km across · our home 💙" },
-  { name: "Solar System",        size: "≈ 9 billion km to Neptune" },
-  { name: "Milky Way Galaxy",    size: "≈ 100,000 light-years · 200+ billion stars" },
-  { name: "Local Group",         size: "≈ 10 million light-years · 80+ galaxies" },
-  { name: "Observable Universe", size: "≈ 93 billion light-years across" },
-  { name: "The Multiverse",      size: "∞ bubble universes · ours is one of many ✨" }
+  { name: "Earth", size: "12,742 km across · our home 💙",
+    facts: ["Earth is 12,742 km wide — the only world known to harbour life.", "71% of its surface is ocean; its atmosphere is 21% oxygen, made by living things.", "The Moon drifts 3.8 cm farther away every year."],
+    dyk: "Did you know? Earth is the densest planet in the solar system." },
+  { name: "Solar System", size: "≈ 9 billion km to Neptune",
+    facts: ["The Sun holds 99.86% of all mass in the solar system.", "Jupiter is so massive that all other planets could fit inside it 2.5 times over.", "Light from the Sun takes 8 minutes 20 seconds to reach Earth."],
+    dyk: "Did you know? A day on Venus is longer than its year." },
+  { name: "Milky Way Galaxy", size: "≈ 100,000 light-years · 200+ billion stars",
+    facts: ["Our galaxy holds roughly 100–400 billion stars.", "The Sun orbits the galactic centre once every ~230 million years — one 'cosmic year'.", "At the centre sits Sagittarius A*, a black hole 4 million times the Sun's mass."],
+    dyk: "Did you know? The Milky Way and Andromeda are already exchanging halo stars." },
+  { name: "Local Group", size: "≈ 10 million light-years · 80+ galaxies",
+    facts: ["Andromeda, our big neighbour, is 2.5 million light-years away.", "It races toward us at ~110 km/s; our galaxies will merge in ~4.5 billion years.", "Most Local Group members are tiny dwarf galaxies orbiting the big two."],
+    dyk: "Did you know? Andromeda is the farthest thing visible to the naked eye." },
+  { name: "Observable Universe", size: "≈ 93 billion light-years across",
+    facts: ["The observable universe spans ~93 billion light-years — larger than its 13.8-billion-year age, because space itself expands.", "It contains an estimated 2 trillion galaxies, woven into a cosmic web.", "We see distant galaxies as they were billions of years ago."],
+    dyk: "Did you know? Most of the universe is dark energy and dark matter — ordinary matter is under 5%." },
+  { name: "The Multiverse", size: "∞ bubble universes · ours is one of many ✨",
+    facts: ["The multiverse is hypothetical — not yet observed, but predicted by some theories.", "In 'eternal inflation', space inflates forever, budding bubble universes with possibly different physical laws.", "Ours would be just one bubble in an endless foam."],
+    dyk: "Did you know? Some physicists think other bubbles could have different numbers of dimensions." }
 ];
 let z = 0, zTarget = 0, panX = 0, panY = 0, journey = false;
 const scaleName = document.getElementById("scaleName");
 const scaleSize = document.getElementById("scaleSize");
 const dots = Array.from(document.querySelectorAll("#dots span"));
 const zoomRange = document.getElementById("zoomRange");
+const infoCard = document.getElementById("infoCard");
+const infoTitle = document.getElementById("infoTitle");
+const infoFacts = document.getElementById("infoFacts");
+const infoDyk = document.getElementById("infoDyk");
+let shownStage = -1, cardTimer = null, slowUntil = 0;
+function showCard(title, facts, dyk, holdMs) {
+  infoTitle.textContent = title;
+  infoFacts.innerHTML = facts.map(f => "<li>" + f + "</li>").join("");
+  infoDyk.textContent = dyk || "";
+  infoCard.classList.add("show");
+  clearTimeout(cardTimer);
+  cardTimer = setTimeout(() => infoCard.classList.remove("show"), holdMs || 7000);
+}
+infoCard.addEventListener("click", () => { infoCard.classList.remove("show"); clearTimeout(cardTimer); });
+function enterStage(i) {
+  /* slow down and savour each new scale */
+  slowUntil = performance.now() + 5200;
+  showCard(LEVELS[i].name, LEVELS[i].facts, LEVELS[i].dyk, 7200);
+  chime(523 + i * 74);
+}
+const hitTargets = [];  /* {x,y,r,title,facts,dyk} rebuilt each frame for taps */
 
 function setZoom(v) { zTarget = Math.max(0, Math.min(5, v)); }
 zoomRange.addEventListener("input", () => { journey = false; journeyBtn.textContent = "▶ Journey"; setZoom(zoomRange.value / 100); });
@@ -225,11 +408,23 @@ canvas.addEventListener("wheel", e => {
 canvas.addEventListener("dblclick", () => { panX = 0; panY = 0; });
 
 function tapAt(x, y) {
+  for (const h of hitTargets) {
+    if (Math.hypot(x - h.x, y - h.y) < Math.max(h.r, 24)) {
+      showCard(h.title, h.facts, h.dyk, 6500);
+      ripples.push({ x: h.x, y: h.y, r: h.r, hue: 220, life: 1 });
+      chime(740);
+      return;
+    }
+  }
   if (z > 4.15) {
     for (const b of bubbles) {
       if (Math.hypot(x - b.sx, y - b.sy) < Math.max(b.sr, 26)) {
         ripples.push({ x: b.sx, y: b.sy, r: b.sr, hue: b.hue, life: 1 });
         chime(b.ours ? 880 : 440 + (b.hue % 5) * 110);
+        showCard(b.ours ? "✨ Our Universe" : "A bubble universe",
+          b.ours ? ["13.8 billion years old, ~93 billion light-years across.", "Every star, planet and person you know lives inside this one bubble."]
+                 : ["A hypothetical separate universe, possibly with different physical laws.", "No signal from it could ever reach us — if it exists at all."],
+          b.ours ? "Did you know? You are made of stardust from ancient supernovae." : "", 6000);
         if (b.ours) setZoom(4.55);
         return;
       }
@@ -272,19 +467,41 @@ function drawEarth(t) {
   const g = ctx.createRadialGradient(s.cx - r * 0.4, s.cy - r * 0.4, r * 0.1, s.cx, s.cy, r);
   g.addColorStop(0, "#9fd8ff"); g.addColorStop(0.45, "#3d8bff"); g.addColorStop(0.8, "#1450b8"); g.addColorStop(1, "#071f52");
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(s.cx, s.cy, r, 0, 6.283); ctx.fill();
-  /* continents (soft blobs, slowly rotating) */
-  ctx.save(); ctx.beginPath(); ctx.arc(s.cx, s.cy, r, 0, 6.283); ctx.clip();
-  ctx.fillStyle = "rgba(64,190,110,.85)";
+  /* continents: clustered landmasses with coast detail */
   const rot = reduced ? 0 : t * 0.02;
-  const blobs = [[-0.35, -0.3, 0.34], [0.25, -0.45, 0.26], [0.05, 0.15, 0.4], [-0.5, 0.35, 0.24], [0.55, 0.3, 0.2], [0.35, -0.05, 0.18]];
-  for (const b of blobs) {
-    const bx = s.cx + Math.cos(rot + b[0] * 3) * r * 0.75, by = s.cy + b[1] * r;
-    ctx.beginPath(); ctx.ellipse(bx, by, r * b[2], r * b[2] * 0.62, b[0], 0, 6.283); ctx.fill();
+  const lands = [[-0.42,-0.34,0.30],[ -0.30,-0.18,0.22],[-0.36,0.22,0.20],[0.18,-0.42,0.26],[0.34,-0.24,0.20],
+                 [0.10,0.02,0.30],[0.22,0.30,0.18],[0.58,0.38,0.14],[-0.62,0.02,0.16],[0.48,-0.48,0.15]];
+  for (const b of lands) {
+    const bx = s.cx + Math.cos(rot + b[0] * 3.1) * r * 0.78, by = s.cy + b[1] * r;
+    const lg = ctx.createRadialGradient(bx, by, 0, bx, by, r * b[2]);
+    lg.addColorStop(0, "rgba(96,205,120,.95)"); lg.addColorStop(0.7, "rgba(52,160,92,.9)"); lg.addColorStop(1, "rgba(40,130,80,0)");
+    ctx.fillStyle = lg;
+    ctx.beginPath(); ctx.ellipse(bx, by, r * b[2], r * b[2] * 0.66, b[0] * 1.4, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "rgba(210,190,130,.35)";  /* arid interiors */
+    ctx.beginPath(); ctx.ellipse(bx + r*0.03, by - r*0.02, r * b[2] * 0.45, r * b[2] * 0.3, b[0], 0, 6.283); ctx.fill();
   }
-  ctx.fillStyle = "rgba(255,255,255,.5)";  /* clouds */
-  for (let i = 0; i < 7; i++) {
-    const a = rot * 1.6 + i * 0.95, d = r * (0.3 + (i % 3) * 0.24);
-    ctx.beginPath(); ctx.ellipse(s.cx + Math.cos(a) * d, s.cy + Math.sin(a * 1.3) * r * 0.55, r * 0.3, r * 0.07, a, 0, 6.283); ctx.fill();
+  /* polar caps */
+  ctx.fillStyle = "rgba(255,255,255,.9)";
+  ctx.beginPath(); ctx.ellipse(s.cx, s.cy - r * 0.93, r * 0.34, r * 0.1, 0, 0, 6.283); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(s.cx, s.cy + r * 0.95, r * 0.42, r * 0.09, 0, 0, 6.283); ctx.fill();
+  /* cloud swirls: spiral arcs + soft puffs */
+  ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineCap = "round";
+  for (let i = 0; i < 9; i++) {
+    const a = rot * 1.7 + i * 0.78, d = r * (0.25 + (i % 4) * 0.2);
+    const cxp = s.cx + Math.cos(a) * d, cyp = s.cy + Math.sin(a * 1.25) * r * 0.6;
+    ctx.lineWidth = Math.max(1.2, r * 0.035);
+    ctx.beginPath(); ctx.arc(cxp, cyp, r * (0.1 + (i % 3) * 0.05), a, a + 2.4); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.34)";
+    ctx.beginPath(); ctx.ellipse(cxp, cyp, r * 0.2, r * 0.055, a, 0, 6.283); ctx.fill();
+  }
+  /* city lights on the night side */
+  ctx.fillStyle = "rgba(255,214,140,.95)";
+  let lseed = 777;
+  for (let i = 0; i < 130; i++) {
+    lseed = (lseed * 1664525 + 1013904223) >>> 0; const lx = lseed / 4294967296;
+    lseed = (lseed * 1664525 + 1013904223) >>> 0; const ly = lseed / 4294967296;
+    const px = s.cx + (0.18 + lx * 0.74) * r, py = s.cy + (ly * 1.7 - 0.85) * r;
+    if (Math.hypot(px - s.cx, py - s.cy) < r * 0.97) ctx.fillRect(px, py, 1.4, 1.4);
   }
   const sh = ctx.createLinearGradient(s.cx - r, 0, s.cx + r, 0);  /* night side */
   sh.addColorStop(0.55, "rgba(0,0,20,0)"); sh.addColorStop(1, "rgba(0,0,25,.72)");
@@ -299,6 +516,7 @@ function drawEarth(t) {
   mg.addColorStop(0, "#ffffff"); mg.addColorStop(1, "#9aa4b8");
   ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mx, my, r * 0.17, 0, 6.283); ctx.fill();
   label(s.cx, s.cy + r + 30, "Earth 💙  ·  Moon", s.a, 15);
+  if (s.a > 0.55) hitTargets.push({ x: s.cx, y: s.cy, r, title: "Earth 💙", facts: LEVELS[0].facts, dyk: LEVELS[0].dyk });
   ctx.restore();
 }
 
@@ -310,6 +528,8 @@ function drawSolar(t) {
   sg.addColorStop(0, "#fff7d6"); sg.addColorStop(0.6, "#ffd75e"); sg.addColorStop(1, "#ff9a2e");
   ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(s.cx, s.cy, s.u * 0.085, 0, 6.283); ctx.fill();
   label(s.cx, s.cy + s.u * 0.085 + 18, "Sun ☀️", s.a, 13, "#ffe9a8");
+  if (s.a > 0.55) hitTargets.push({ x: s.cx, y: s.cy, r: s.u * 0.1, title: "The Sun ☀️",
+    facts: ["99.86% of the solar system's mass; 1.3 million Earths would fit inside.", "Its core fuses 600 million tonnes of hydrogen every second."], dyk: "" });
   for (const p of planets) {
     ctx.strokeStyle = "rgba(170,190,255,.20)"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.ellipse(s.cx, s.cy, s.u * p.d, s.u * p.d * 0.94, 0, 0, 6.283); ctx.stroke();
@@ -320,9 +540,44 @@ function drawSolar(t) {
       ctx.strokeStyle = "rgba(240,220,170,.75)"; ctx.lineWidth = Math.max(1.4, pr * 0.32);
       ctx.beginPath(); ctx.ellipse(x, y, pr * 1.9, pr * 0.55, -0.35, 0, 6.283); ctx.stroke();
     }
-    ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(x, y, pr, 0, 6.283); ctx.fill();
+    /* textured sphere: lit gradient + surface detail */
+    const pg = ctx.createRadialGradient(x - pr * 0.45, y - pr * 0.45, pr * 0.1, x, y, pr);
+    pg.addColorStop(0, "#ffffff"); pg.addColorStop(0.25, p.c); pg.addColorStop(1, "rgba(4,6,26,.92)");
+    ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(x, y, pr, 0, 6.283); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(x, y, pr, 0, 6.283); ctx.clip();
+    if (p.name === "Jupiter" || p.name === "Saturn" || p.name === "Uranus" || p.name === "Neptune") {
+      for (let bI = -3; bI <= 3; bI++) {
+        ctx.fillStyle = bI % 2 ? "rgba(255,255,255,.20)" : "rgba(90,60,30,.18)";
+        ctx.fillRect(x - pr, y + bI * pr * 0.28 - pr * 0.12, pr * 2, pr * 0.24);
+      }
+      if (p.name === "Jupiter") { ctx.fillStyle = "rgba(216,90,60,.85)";
+        ctx.beginPath(); ctx.ellipse(x + pr * 0.3, y + pr * 0.32, pr * 0.34, pr * 0.2, 0, 0, 6.283); ctx.fill(); }
+    } else if (p.name === "Earth") {
+      ctx.fillStyle = "rgba(70,200,110,.9)";
+      ctx.beginPath(); ctx.ellipse(x - pr * 0.25, y - pr * 0.2, pr * 0.5, pr * 0.36, 0.5, 0, 6.283); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x + pr * 0.4, y + pr * 0.35, pr * 0.36, pr * 0.26, -0.4, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.65)";
+      ctx.beginPath(); ctx.ellipse(x, y - pr * 0.55, pr * 0.7, pr * 0.18, 0.3, 0, 6.283); ctx.fill();
+    } else if (p.name === "Mars") {
+      ctx.fillStyle = "rgba(255,255,255,.9)";
+      ctx.beginPath(); ctx.ellipse(x, y - pr * 0.88, pr * 0.4, pr * 0.16, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "rgba(120,50,25,.45)";
+      ctx.beginPath(); ctx.ellipse(x - pr * 0.2, y + pr * 0.25, pr * 0.55, pr * 0.3, 0.4, 0, 6.283); ctx.fill();
+    } else if (p.name === "Venus") {
+      ctx.strokeStyle = "rgba(255,240,200,.55)"; ctx.lineWidth = Math.max(1, pr * 0.14);
+      for (let vI = 0; vI < 3; vI++) { ctx.beginPath(); ctx.arc(x, y, pr * (0.35 + vI * 0.25), vI, vI + 3.6); ctx.stroke(); }
+    } else { /* Mercury craters */
+      ctx.fillStyle = "rgba(70,60,55,.5)";
+      for (let cI = 0; cI < 6; cI++) { ctx.beginPath();
+        ctx.arc(x + Math.cos(cI * 2.4) * pr * 0.5, y + Math.sin(cI * 1.9) * pr * 0.5, pr * 0.16, 0, 6.283); ctx.fill(); }
+    }
+    const psh = ctx.createLinearGradient(x - pr, 0, x + pr, 0);
+    psh.addColorStop(0.55, "rgba(0,0,16,0)"); psh.addColorStop(1, "rgba(0,0,18,.66)");
+    ctx.fillStyle = psh; ctx.fillRect(x - pr, y - pr, pr * 2, pr * 2);
+    ctx.restore();
     if (p.name === "Earth") glow(x, y, pr * 3.2, 215, 0.55);
     label(x, y - pr - 7, p.name, s.a * 0.95, 12, p.name === "Earth" ? "#a8d4ff" : "#dfe7ff");
+    if (s.a > 0.55) hitTargets.push({ x, y, r: pr + 8, title: p.name, facts: [PLANET_FACTS[p.name]], dyk: "" });
   }
   ctx.restore();
 }
@@ -333,13 +588,18 @@ function drawGalaxy(t) {
   const rot = reduced ? 0.4 : t * 0.016;
   const cosR = Math.cos(rot), sinR = Math.sin(rot);
   glow(s.cx, s.cy, s.u * 0.55, 45, 0.55);
+  glow(s.cx - s.u * 0.42, s.cy + s.u * 0.2, s.u * 0.34, 320, 0.20);
+  glow(s.cx + s.u * 0.45, s.cy - s.u * 0.18, s.u * 0.36, 210, 0.22);
+  glow(s.cx + s.u * 0.1, s.cy + s.u * 0.34, s.u * 0.3, 265, 0.18);
   for (const st of galStars) {
     const x = s.cx + (st.x * cosR - st.y * sinR) * s.u;
     const y = s.cy + (st.x * sinR + st.y * cosR) * s.u;
     const tw = 0.65 + 0.35 * Math.sin(t * 1.7 + st.tw);
-    ctx.fillStyle = st.warm ? "rgba(255,224,170," + (0.75 * tw) + ")" : "rgba(190,214,255," + (0.8 * tw) + ")";
     const sz = st.s * Math.max(0.55, s.f);
-    ctx.fillRect(x, y, sz, sz);
+    if (st.dust) { ctx.fillStyle = "rgba(16,10,26," + (0.5 * tw) + ")"; }
+    else ctx.fillStyle = st.warm ? "rgba(255,224,170," + (0.75 * tw) + ")" : "rgba(190,214,255," + (0.8 * tw) + ")";
+    if (sz > 1.15) { ctx.beginPath(); ctx.arc(x, y, sz * 0.62, 0, 6.283); ctx.fill(); }
+    else ctx.fillRect(x, y, sz, sz);
   }
   glow(s.cx, s.cy, s.u * 0.17, 48, 0.95);
   const sx = s.cx + (SUN.x * cosR - SUN.y * sinR) * s.u;
@@ -375,8 +635,21 @@ function drawCluster(t, level) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(g.tilt + (reduced ? 0 : t * 0.01));
     ctx.fillStyle = "hsla(" + g.hue + ",85%,82%,.95)";
     ctx.beginPath(); ctx.ellipse(0, 0, gr, gr * 0.42, 0, 0, 6.283); ctx.fill();
+    if (gr > 5) {  /* spiral arms of star-dots */
+      for (let k = 0; k < 46; k++) {
+        const aa = (k % 2) * Math.PI + k * 0.24, dd = gr * (0.15 + 0.85 * (k / 46));
+        ctx.fillStyle = "hsla(" + g.hue + ",95%,90%," + (0.85 - k / 70) + ")";
+        ctx.beginPath(); ctx.arc(Math.cos(aa) * dd, Math.sin(aa) * dd * 0.42, Math.max(0.6, gr * 0.045), 0, 6.283); ctx.fill();
+      }
+      const cg = ctx.createRadialGradient(0, 0, 0, 0, 0, gr * 0.4);
+      cg.addColorStop(0, "rgba(255,246,220,.98)"); cg.addColorStop(1, "rgba(255,246,220,0)");
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, gr * 0.4, 0, 6.283); ctx.fill();
+    }
     ctx.restore();
-    if (g.name && !web) label(x, y - gr - 9, g.name, s.a, 13, g.name === "Milky Way" ? "#ffe9a8" : "#dfe7ff");
+    if (g.name && !web) {
+      label(x, y - gr - 9, g.name, s.a, 13, g.name === "Milky Way" ? "#ffe9a8" : "#dfe7ff");
+      if (s.a > 0.55) hitTargets.push({ x, y, r: gr + 10, title: g.name + " Galaxy", facts: [GALAXY_FACTS[g.name]], dyk: "" });
+    }
     if (g.name === "Milky Way" && web) label(x, y - gr - 12, "our Local Group", s.a, 13, "#ffe9a8");
   }
   label(s.cx, s.cy + s.u * 0.86 + 30, web ? "93 billion light-years of galaxies" : "the Local Group of galaxies", s.a * 0.9, 13);
@@ -421,7 +694,16 @@ function drawMultiverse(t) {
       const px = Math.cos(aa) * dd, py = Math.sin(aa) * dd * 0.6;
       if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
-    ctx.stroke(); ctx.restore();
+    ctx.stroke();
+    for (let k = 0; k < 26; k++) {  /* stars inside the bubble */
+      const aa = k * 2.399 + b.ph, dd = r * 0.78 * Math.sqrt((k + 1) / 27);
+      ctx.fillStyle = "hsla(" + b.hue + ",100%,93%," + (0.5 + 0.4 * Math.sin(t * 2 + k)) + ")";
+      ctx.beginPath(); ctx.arc(Math.cos(aa) * dd, Math.sin(aa) * dd, Math.max(0.7, r * 0.022), 0, 6.283); ctx.fill();
+    }
+    ctx.restore();
+    /* glass highlight */
+    ctx.fillStyle = "rgba(255,255,255,.34)";
+    ctx.beginPath(); ctx.ellipse(x - r * 0.38, y - r * 0.46, r * 0.3, r * 0.14, -0.6, 0, 6.283); ctx.fill();
     if (b.ours) label(x, y + r + 24, "✨ our universe", s.a, 16, "#cfe2ff");
   }
   ctx.restore();
@@ -528,11 +810,19 @@ let last = performance.now(), shootClock = 2;
 function frame(nowMs) {
   const dt = Math.min(0.05, (nowMs - last) / 1000); last = nowMs;
   const t = nowMs / 1000;
+  const slowing = performance.now() < slowUntil;
   if (journey) {
-    zTarget = Math.min(5, zTarget + dt * 0.14);
+    zTarget = Math.min(5, zTarget + dt * (slowing ? 0.035 : 0.14));
     if (zTarget >= 5) { journey = false; journeyBtn.textContent = "↺ Journey again"; }
   }
-  z += (zTarget - z) * Math.min(1, dt * 3.2);
+  z += (zTarget - z) * Math.min(1, dt * (slowing ? 1.1 : 3.2));
+  const stageNow = Math.round(z);
+  if (stageNow !== shownStage && Math.abs(z - stageNow) < 0.16) {
+    const first = shownStage === -1;
+    shownStage = stageNow;
+    if (!first || z > 0.01) enterStage(stageNow);
+    else { slowUntil = performance.now() + 4200; showCard(LEVELS[0].name, LEVELS[0].facts, LEVELS[0].dyk, 6500); }
+  }
   if (document.activeElement !== zoomRange) zoomRange.value = Math.round(z * 100);
   const li = Math.round(z);
   scaleName.textContent = LEVELS[li].name;
@@ -543,6 +833,12 @@ function frame(nowMs) {
   const bg = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.75);
   bg.addColorStop(0, "#0a1030"); bg.addColorStop(0.55, "#04061c"); bg.addColorStop(1, "#010208");
   ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  if (z < 1.2) {  /* twilight horizon glow, fading as we leave Earth */
+    const tw2 = ctx.createLinearGradient(0, H * 0.62, 0, H);
+    tw2.addColorStop(0, "rgba(255,140,90,0)");
+    tw2.addColorStop(1, "rgba(255,120,80," + (0.16 * (1 - z / 1.2)) + ")");
+    ctx.fillStyle = tw2; ctx.fillRect(0, H * 0.62, W, H * 0.38);
+  }
 
   /* nebulae + parallax stars (drift opposite pan, scale with zoom) */
   for (const n of nebulae) {
@@ -556,10 +852,15 @@ function frame(nowMs) {
       const y = ((st.y * H - panY * par) % H + H) % H;
       const tw = reduced ? 0.8 : 0.55 + 0.45 * Math.sin(t * 2 + st.tw);
       ctx.fillStyle = "hsla(" + st.hue + ",90%,88%," + (0.75 * tw) + ")";
-      ctx.fillRect(x, y, st.s, st.s);
+      ctx.beginPath(); ctx.arc(x, y, st.s * 0.62, 0, 6.283); ctx.fill();
+      if (st.s > 1.9) { ctx.strokeStyle = "hsla(" + st.hue + ",90%,90%," + (0.35 * tw) + ")"; ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.moveTo(x - st.s * 2.4, y); ctx.lineTo(x + st.s * 2.4, y);
+        ctx.moveTo(x, y - st.s * 2.4); ctx.lineTo(x, y + st.s * 2.4); ctx.stroke(); }
     }
   });
 
+  hitTargets.length = 0;
+  drawSkyWalk(t);
   drawEarth(t);
   drawSolar(t);
   drawGalaxy(t);

@@ -46,16 +46,25 @@ visibly piles up. Move to stir a gust, tap for a heart burst of sparkles;
 **“Let it snow more”** thickens the snowfall.
 
 ### 🌌 [Our Universe](universe-multiverse.html)
-One continuous logarithmic zoom from **Earth** (with its Moon) out through
-the **solar system** (labelled orbiting planets), the **Milky Way** (14,000
-spiral-arm star particles, our Sun marked "you are here"), the **Local
-Group**, the **observable universe** (cosmic-web threads), and finally the
-**multiverse** — 27 glowing bubble universes joined by light threads, ours
-highlighted. Pinch, scroll, slide, or press **Journey** for an auto voyage;
-the HUD names each scale and its size. **Background music is generated live
-with WebAudio** (no audio files): evolving pad chords, sparse pentatonic
-plucks, a sub drone and shimmer that grows grander as you zoom out. Tap a
-bubble universe for a ripple and a chime.
+One continuous logarithmic zoom from **Earth** (detailed continents, cloud
+swirls, city lights, its Moon) out through the **solar system** (textured,
+labelled planets — Jupiter's bands and Great Red Spot, Saturn's rings), the
+**Milky Way** (24,000 spiral-arm stars with dust lanes and nebulae, our Sun
+marked "you are here"), the **Local Group** (spiral-structured galaxies), the
+**observable universe** (cosmic-web threads), and finally the **multiverse**
+— 27 glowing bubble universes with inner galaxies, ours highlighted.
+**Sky Walk style sky** at the Earth stage: named bright stars (Sirius, Vega,
+Betelgeuse, Polaris…), constellation lines and names (Orion, Ursa Major,
+Cassiopeia, Scorpius, Leo, Taurus), a Milky Way band, twilight horizon,
+compass markers (N/E/S/W) that shift as you drag, and an optional celestial
+grid toggle. Entering each stage **slows the zoom** and slides in an info
+card with interesting facts and a "did you know" line; tap any star,
+constellation, planet, galaxy or bubble for its own fact card. Clean bottom
+control dock: scale name/size, − slider +, Journey, music and volume, grid.
+**Background music is generated live with WebAudio** (no audio files):
+evolving pad chords, sparse pentatonic plucks, a sub drone and shimmer that
+grows grander as you zoom out. All visuals are high-detail procedural canvas
+rendering (no external images), so it works fully offline.
 
 ## How to run
 
