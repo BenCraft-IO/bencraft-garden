@@ -20,30 +20,36 @@ header p{font-size:clamp(11px,3vw,14px);opacity:.85;font-style:italic;margin-top
 #compassInner span{position:absolute;transform:translateX(-50%);font-size:12px;font-weight:700;letter-spacing:.15em;color:#bcd2ff;text-shadow:0 1px 8px #000}
 #compassInner span.card{color:#fff;font-size:14px}
 #compass::after{content:"▾";position:absolute;left:50%;top:12px;transform:translateX(-50%);color:#ffd98a;font-size:12px}
-#hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 178px);text-align:center;
+#hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 196px);text-align:center;
  font-size:12px;opacity:.75;pointer-events:none;z-index:5;text-shadow:0 1px 8px #000;padding:0 16px}
 #dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);
  width:min(96vw,560px);z-index:6;background:rgba(8,12,34,.72);border:1px solid rgba(150,180,255,.28);
- border-radius:22px;padding:10px 14px 12px;backdrop-filter:blur(14px);box-shadow:0 18px 50px rgba(0,0,0,.6)}
-#stageName{text-align:center;font-size:19px;font-weight:800}
+ border-radius:20px;padding:7px 12px 9px;backdrop-filter:blur(14px);box-shadow:0 18px 50px rgba(0,0,0,.6)}
+#stageName{text-align:center;font-size:16px;font-weight:800}
 #stageSize{text-align:center;font-size:12.5px;opacity:.85;margin-top:1px}
 #dots{text-align:center;margin:5px 0 2px}
 #dots i{display:inline-block;width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.25);margin:0 3px;transition:.3s}
 #dots i.on{background:#fff;box-shadow:0 0 10px #9fc2ff;transform:scale(1.35)}
-.row{display:flex;align-items:center;gap:8px;margin-top:8px}
+.row{display:flex;align-items:center;gap:7px;margin-top:5px}
 .row button{flex:0 0 auto;background:rgba(30,45,110,.65);color:#fff;border:1px solid rgba(160,190,255,.4);
- border-radius:999px;padding:8px 13px;font-size:13.5px;font-weight:700;cursor:pointer}
+ border-radius:999px;padding:6px 11px;font-size:13px;font-weight:700;cursor:pointer}
 .row button:active{transform:scale(.96)} .row button.on{background:rgba(90,130,255,.75)}
 input[type=range]{flex:1;accent-color:#8fb4ff;height:28px;min-width:40px}
 #timeRow{font-size:12px} #timeRow label{flex:0 0 auto;font-weight:700}
 #clock{flex:0 0 52px;text-align:right;font-variant-numeric:tabular-nums}
-#card{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 206px);transform:translate(-50%,24px);
- width:min(92vw,480px);z-index:7;background:rgba(6,10,30,.85);border:1px solid rgba(170,200,255,.35);
- border-radius:20px;padding:16px 18px;backdrop-filter:blur(16px);opacity:0;pointer-events:none;
- transition:opacity .55s,transform .55s;box-shadow:0 20px 60px rgba(0,0,0,.65)}
+#toast{position:fixed;top:calc(env(safe-area-inset-top,0px) + 122px);left:50%;transform:translate(-50%,-8px);
+ z-index:7;background:rgba(6,10,30,.72);border:1px solid rgba(170,200,255,.3);border-radius:999px;
+ padding:6px 16px;font-size:13px;font-weight:700;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;
+ opacity:0;pointer-events:none;transition:opacity .4s,transform .4s;backdrop-filter:blur(10px)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast span{font-weight:400;opacity:.8;font-size:12px}
+#card{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 196px);transform:translate(-50%,24px);
+ width:min(94vw,480px);max-height:30vh;overflow-y:auto;z-index:7;background:rgba(6,10,30,.88);border:1px solid rgba(170,200,255,.35);
+ border-radius:18px;padding:12px 16px;backdrop-filter:blur(16px);opacity:0;pointer-events:none;
+ transition:opacity .4s,transform .4s;box-shadow:0 20px 60px rgba(0,0,0,.65)}
 #card.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-#card h2{font-size:20px;margin-bottom:6px;padding-right:24px}
-#card p{font-size:14px;line-height:1.55;opacity:.94;margin:4px 0}
+#card h2{font-size:17px;margin-bottom:4px;padding-right:24px}
+#card p{font-size:13px;line-height:1.45;opacity:.94;margin:4px 0}
 #card .dyk{color:#ffd98a;font-style:italic}
 #card .close{position:absolute;top:8px;right:12px;background:none;border:none;color:#fff;font-size:18px;cursor:pointer;opacity:.8}
 #loader{position:fixed;inset:0;z-index:20;background:radial-gradient(900px 600px at 50% 40%,#0a1438,#010208 70%);
@@ -54,7 +60,7 @@ input[type=range]{flex:1;accent-color:#8fb4ff;height:28px;min-width:40px}
 #barWrap{width:min(78vw,340px);height:8px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
 #bar{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#6ea8ff,#c49aff,#ffd98a);transition:width .3s}
 #loadTxt{font-size:13px;opacity:.85}
-footer{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 182px);z-index:4;
+footer{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 196px);z-index:4;
  font-size:10.5px;opacity:.55;pointer-events:none;text-shadow:0 1px 6px #000;text-align:right}
 @media (max-height:640px){header p{display:none}#hint{display:none}}
 </style></head><body>
@@ -62,6 +68,7 @@ footer{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 1
 <header><h1>🌌 Our Universe</h1><p>from one small blue planet… to everything, and everything beyond</p></header>
 <div id="compass"><div id="compassInner"></div></div>
 <div id="hint">drag to look around the sky · pinch / slide to zoom out through reality · tap anything ✨</div>
+<div id="toast"></div>
 <div id="card"><button class="close" id="cardClose">✕</button><h2 id="cardTitle"></h2><div id="cardBody"></div></div>
 <div id="dock">
  <div id="stageName">Earth</div><div id="stageSize">12,742 km across · our home 💙</div>
@@ -76,6 +83,7 @@ footer{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 1
   <button id="journey">▶ Journey</button>
   <button id="musicBtn">🎵 Music</button>
   <button id="gridBtn">🧭 Grid</button>
+  <button id="infoBtn" title="Facts about this stage" aria-label="Facts about this stage">ℹ️</button>
   <span style="font-size:14px">🔊</span><input id="vol" type="range" min="0" max="100" value="70" aria-label="Music volume">
  </div>
 </div>
@@ -143,12 +151,19 @@ function refreshStageUI(){const i=clamp(Math.round(z),0,5);
  stageName.textContent=STAGES[i].name;stageSize.textContent=STAGES[i].size;
  [...dotsEl.children].forEach((d,k)=>d.classList.toggle('on',k===i));}
 const card=document.getElementById('card'),cardTitle=document.getElementById('cardTitle'),cardBody=document.getElementById('cardBody');
-let cardTimer=0;
+/* Facts are on-demand only (tap object or ℹ️) — never auto-shown over the view. */
 function showCard(title,facts,dyk){cardTitle.textContent=title;
  cardBody.innerHTML=facts.map(f=>'<p>'+f+'</p>').join('')+(dyk?'<p class="dyk">Did you know? '+dyk+'</p>':'');
- card.classList.add('show');clearTimeout(cardTimer);
- cardTimer=setTimeout(()=>card.classList.remove('show'),9000);}
+ card.scrollTop=0;card.classList.add('show');}
 document.getElementById('cardClose').onclick=()=>card.classList.remove('show');
+const toast=document.getElementById('toast');let toastTimer=0;
+function showToast(name,line){toast.innerHTML='';toast.append(name+' ');
+ const sp=document.createElement('span');sp.textContent='· '+line;toast.append(sp);
+ toast.classList.add('show');clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>toast.classList.remove('show'),2500);}
+document.getElementById('infoBtn').onclick=()=>{const i=clamp(Math.round(z),0,5);
+ if(card.classList.contains('show'))card.classList.remove('show');
+ else showCard(STAGES[i].name,STAGES[i].facts,STAGES[i].dyk);};
 /* ---------- Star Walk sky layer ---------- */
 const STARS=[ // name, azimuth°, altitude°, mag, colour, fact
  ['Sirius',205,32,1,'#cfe4ff','The brightest star in our sky, 8.6 light-years away — a white-hot sun twice our Sun’s mass.'],
@@ -543,7 +558,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();
  journeyBtn.textContent='▶ Journey';},{passive:false});
 
 /* ---------- main loop ---------- */
-let lastT=performance.now(),stageCardAt=-99999;
+let lastT=performance.now();
 function frame(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
  const t=now/1000;
  if(journey){const nearStage=Math.abs(z-Math.round(z))<.16;
@@ -554,9 +569,8 @@ function frame(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
  if(Math.abs(zTarget-z)<.001)z=zTarget;
  zoomEl.value=Math.round(z*100);
  const si=clamp(Math.round(z),0,5);
- if(si!==stageShown&&Math.abs(z-si)<.35){stageShown=si;refreshStageUI();
-  if(now-stageCardAt>1200){stageCardAt=now;
-   showCard(STAGES[si].name,STAGES[si].facts,STAGES[si].dyk);}}
+ if(si!==stageShown&&Math.abs(z-si)<.35){const first=stageShown<0;stageShown=si;refreshStageUI();
+  if(!first)showToast(STAGES[si].name,STAGES[si].size);}
  refreshStageUI();drawCompass();
  // background
  const bg=ctx.createRadialGradient(W/2,H*.42,60,W/2,H*.5,Math.max(W,H)*.85);
