@@ -1,0 +1,57 @@
+# BenCraft Reels 🌿
+
+Three original single-file creative-coding pieces by **BenCraft-IO** —
+botany, code, and a little bit of light.
+
+> Original work by BenCraft-IO, inspired by creative-coding reels.
+> No code, text, or assets were copied from any other project.
+
+## The pieces
+
+### 🌌 [Bryophyta Spore Universe](bryophyta-spore-universe.html)
+Thousands of glowing spores orbit a green heart of light. A sparse subset
+carries genus names — *Riccia, Marchantia, Funaria, Sphagnum, Anthoceros,
+Porella…* Press **“Release the spores”** and the scattered cloud flies in
+and settles into counter-rotating rings. Drag to tilt the universe.
+
+### 🌸 [Flower of Species](flower-of-species.html)
+A flower blooming from thousands of tiny text particles: Bangladeshi plant
+species in Latin and Bangla (শাপলা, জবা, কৃষ্ণচূড়া, আম, কাঁঠাল… ~44 names
+cycled). Particles gather out of the dark into a bud, petals open on
+parametric curves, a green word-stem grows, and the whole bloom reflects
+in a glossy mirror below. **“Bloom again”** replays it; drag for parallax.
+
+### ✍️ [Portrait of Words](portrait-of-words.html)
+A portrait rewritten in tiny words (BenCraft-IO, LIMITLESS, species names,
+Ruhi…). It starts in grayscale; wherever your mouse or finger moves, the
+words take back their colour and float. A built-in portrait is drawn in
+code, so it works with no photo — or tap **“Use my photo”** to load your
+own. Photos are processed **only on your device** and are never uploaded.
+
+## How to run
+
+- **Just open it:** double-click any `.html` file. No build step, no npm,
+  no internet needed — pure canvas 2D + vanilla JavaScript, system fonts.
+- **GitHub Pages:** this folder is a ready-to-publish Pages site.
+  `index.html` is the landing page linking all three pieces. Enable Pages
+  on the repo (Settings → Pages → deploy from branch, root) and it goes live.
+- Works on phone and desktop; touch supported; particle counts and pixel
+  ratio are capped for smooth 60 fps; `prefers-reduced-motion` is respected.
+
+## Recording for reels 🎬
+
+1. Open the piece full-screen on your phone (portrait orientation).
+2. The compositions are centred, so a **9:16 crop** (1080×1920) keeps the
+   subject, title, and button in frame.
+3. Screen-record, then tap the action button on camera:
+   *Release the spores* / *Bloom again* / drag across the portrait.
+4. Trim the first half-second, add your music, export.
+
+Tip: record the flower piece from a fresh load so the gather → bud → bloom
+sequence plays from the beginning, or tap “Bloom again” to restart it.
+
+## Credits
+
+Original work by **BenCraft-IO**, inspired by creative-coding reels.
+
+Two curious minds, endless possibilities. 🥹✨

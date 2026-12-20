@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bryophyta Spore Universe — BenCraft-IO</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden;background:#020a06;
+    font-family:ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:#dff5e4}
+  #scene{position:fixed;inset:0;touch-action:none;cursor:grab}
+  #scene:active{cursor:grabbing}
+  .hud{position:fixed;left:0;right:0;top:0;padding:22px 20px 0;text-align:center;pointer-events:none;z-index:2}
+  .hud h1{font-size:clamp(22px,5vw,40px);font-weight:700;letter-spacing:.04em;
+    text-shadow:0 0 24px rgba(80,255,160,.45)}
+  .hud p{margin-top:6px;font-size:clamp(12px,2.6vw,15px);opacity:.75;font-style:italic}
+  .bar{position:fixed;left:0;right:0;bottom:26px;display:flex;flex-direction:column;align-items:center;gap:10px;z-index:2}
+  button{pointer-events:auto;border:1px solid rgba(140,255,190,.55);background:rgba(8,40,24,.72);
+    color:#c9ffe0;font:inherit;font-size:16px;font-weight:600;padding:13px 30px;border-radius:999px;
+    cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 0 26px rgba(60,255,150,.28);
+    transition:transform .15s,background .15s}
+  button:hover{background:rgba(14,70,40,.85);transform:translateY(-1px)}
+  button:active{transform:scale(.97)}
+  .hint{font-size:12px;opacity:.55}
+  .credit{position:fixed;right:14px;bottom:10px;font-size:11px;opacity:.5;z-index:2;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Thousands of glowing Bryophyta spores orbiting a green heart of light"></canvas>
+<div class="hud">
+  <h1>🌿 Bryophyta Spore Universe</h1>
+  <p>the amphibians of the plant kingdom, written in spores</p>
+</div>
+<div class="bar">
+  <button id="release" type="button">Release the spores</button>
+  <div class="hint">drag to tilt the universe</div>
+</div>
+<div class="credit">BenCraft-IO</div>
+
+<script>
+"use strict";
+const canvas = document.getElementById("scene");
+const ctx = canvas.getContext("2d");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const NAMES = ["Riccia","Marchantia","Funaria","Sphagnum","Anthoceros","Porella",
+  "Pellia","Bryum","Polytrichum","Lunularia","Plagiochasma","Asterella","Reboulia",
+  "Targionia","Dumortiera","Conocephalum","Notothylas","Phaeoceros","Dendroceros",
+  "Mnium","Hypnum","Barbula","Weissia","Grimmia","Tortula","Fissidens","Leucobryum"];
+const RING_COLORS = ["#7dffb0","#4be38a","#b6ff8f","#37d67a","#9fffd0","#5eead4","#a3e635"];
+
+let W=0,H=0,DPR=1,CX=0,CY=0,SCALE=1;
+let spores=[], stars=[];
+let released = reduced, releaseT = reduced ? 1 : 0;
+let yaw = 0.4, pitch = 0.55, targetYaw = 0.4, targetPitch = 0.55;
+let dragging=false, lastX=0, lastY=0, autoSpin = !reduced;
+
+function rand(a,b){ return a + Math.random()*(b-a); }
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+function ease(t){ return 1 - Math.pow(1-t,3); }
+
+function build(){
+  const mobile = Math.min(W,H) < 640;
+  const count = mobile ? 1400 : 2600;
+  spores = [];
+  for(let i=0;i<count;i++){
+    const ring = Math.floor(Math.pow(Math.random(),0.8)*7);       // 0..6
+    const radius = 0.34 + ring*0.115 + rand(-0.02,0.02);          // in SCALE units
+    spores.push({
+      ring, radius,
+      angle: rand(0,Math.PI*2),
+      speed: (0.55 - ring*0.055) * (ring%2 ? -1 : 1) * rand(0.85,1.15),
+      wobble: rand(0,Math.PI*2),
+      size: rand(0.7,2.1),
+      color: RING_COLORS[ring],
+      // scattered start position (sphere shell)
+      sx: rand(-1.25,1.25), sy: rand(-0.95,0.95), sz: rand(-0.7,0.7),
+      delay: rand(0,0.45),
+      label: null
+    });
+  }
+  // label a sparse subset so names stay readable
+  const labelEvery = Math.floor(count/64);
+  let li = 0;
+  for(let i=0;i<count;i+=labelEvery){
+    spores[i].label = NAMES[li++ % NAMES.length];
+    spores[i].size = Math.max(spores[i].size,1.6);
+  }
+  stars = Array.from({length: mobile?90:160},()=>({
+    x:Math.random(), y:Math.random(), r:rand(0.4,1.4), tw:rand(0,Math.PI*2)
+  }));
+}
+
+function resize(){
+  DPR = Math.min(devicePixelRatio||1, 2);
+  W = innerWidth; H = innerHeight;
+  canvas.width = W*DPR; canvas.height = H*DPR;
+  canvas.style.width = W+"px"; canvas.style.height = H+"px";
+  CX = W/2; CY = H*0.52;
+  SCALE = Math.min(W,H)*0.46;
+  if(!spores.length) build();
+}
+addEventListener("resize", resize);
+resize();
+
+document.getElementById("release").addEventListener("click", (e)=>{
+  released = true;
+  e.target.textContent = "The spores are free 🌿";
+  setTimeout(()=>{ e.target.textContent = "Release the spores again"; releaseT = Math.min(releaseT,0); }, 2600);
+});
+
+canvas.addEventListener("pointerdown", e=>{
+  dragging=true; lastX=e.clientX; lastY=e.clientY; autoSpin=false;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove", e=>{
+  if(!dragging) return;
+  targetYaw   += (e.clientX-lastX)*0.005;
+  targetPitch  = clamp(targetPitch + (e.clientY-lastY)*0.004, -0.15, 1.25);
+  lastX=e.clientX; lastY=e.clientY;
+});
+["pointerup","pointercancel"].forEach(ev=>canvas.addEventListener(ev,()=>{ dragging=false; }));
+
+function heartPath(x,y,s){
+  ctx.beginPath();
+  ctx.moveTo(x, y + s*0.85);
+  ctx.bezierCurveTo(x - s*1.25, y + s*0.05, x - s*0.72, y - s*0.95, x, y - s*0.32);
+  ctx.bezierCurveTo(x + s*0.72, y - s*0.95, x + s*1.25, y + s*0.05, x, y + s*0.85);
+  ctx.closePath();
+}
+
+let last = performance.now(), time = 0;
+function frame(now){
+  const dt = Math.min((now-last)/1000, 0.05); last = now;
+  time += dt * (reduced ? 0.25 : 1);
+  if(released && releaseT < 1) releaseT = Math.min(1, releaseT + dt/2.6);
+  if(autoSpin) targetYaw += dt*0.05;
+  yaw   += (targetYaw-yaw)*0.06;
+  pitch += (targetPitch-pitch)*0.06;
+
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const bg = ctx.createRadialGradient(CX,CY,0,CX,CY,Math.max(W,H)*0.75);
+  bg.addColorStop(0,"#07281a"); bg.addColorStop(0.45,"#04170f"); bg.addColorStop(1,"#010603");
+  ctx.fillStyle = bg; ctx.fillRect(0,0,W,H);
+
+  // background stars / drifting motes
+  for(const s of stars){
+    const a = 0.25 + 0.55*Math.abs(Math.sin(time*0.7 + s.tw));
+    ctx.globalAlpha = a*0.7;
+    ctx.fillStyle = "#c8ffe0";
+    ctx.beginPath(); ctx.arc(s.x*W, s.y*H, s.r, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // heart of light
+  const pulse = 1 + Math.sin(time*2.1)*0.07;
+  const hs = SCALE*0.16*pulse;
+  const glow = ctx.createRadialGradient(CX,CY,0,CX,CY,SCALE*0.55);
+  glow.addColorStop(0,"rgba(120,255,180,0.5)");
+  glow.addColorStop(0.4,"rgba(60,220,140,0.16)");
+  glow.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(CX,CY,SCALE*0.55,0,Math.PI*2); ctx.fill();
+  ctx.save();
+  ctx.shadowColor = "rgba(110,255,175,0.95)"; ctx.shadowBlur = 42;
+  const hg = ctx.createLinearGradient(CX,CY-hs,CX,CY+hs);
+  hg.addColorStop(0,"#d9ffe6"); hg.addColorStop(0.55,"#4be38a"); hg.addColorStop(1,"#149a52");
+  ctx.fillStyle = hg;
+  heartPath(CX,CY,hs); ctx.fill();
+  ctx.restore();
+
+  // project spores
+  const cosY=Math.cos(yaw), sinY=Math.sin(yaw), cosP=Math.cos(pitch), sinP=Math.sin(pitch);
+  const pts = [];
+  for(const s of spores){
+    s.angle += dt * s.speed * (released ? 1 : 0.25) * (reduced ? 0.3 : 1);
+    const t = ease(clamp((releaseT - s.delay*0.55) / (1 - s.delay*0.55), 0, 1));
+    const wob = Math.sin(time*1.6 + s.wobble)*0.012;
+    const ox = Math.cos(s.angle)*s.radius;
+    const oz = Math.sin(s.angle)*s.radius;
+    const oy = wob + Math.sin(s.angle*2 + s.wobble)*0.008;
+    // scattered -> orbit blend
+    let x = s.sx + (ox - s.sx)*t;
+    let y = s.sy + (oy - s.sy)*t;
+    let z = s.sz + (oz - s.sz)*t;
+    // rotate yaw then pitch
+    const x1 = x*cosY - z*sinY, z1 = x*sinY + z*cosY;
+    const y2 = y*cosP - z1*sinP, z2 = y*sinP + z1*cosP;
+    const persp = 1 / (1 + z2*0.32);
+    pts.push({
+      px: CX + x1*SCALE*persp, py: CY + y2*SCALE*persp,
+      z: z2, persp, s, t
+    });
+  }
+  pts.sort((a,b)=>b.z-a.z); // far first
+
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for(const p of pts){
+    const depth = clamp(1 - (p.z+1.1)/2.2, 0.15, 1);
+    const r = p.s.size * p.persp * (0.7 + depth*0.7);
+    ctx.globalAlpha = (0.25 + depth*0.75) * (0.35 + p.t*0.65);
+    ctx.fillStyle = p.s.color;
+    ctx.beginPath(); ctx.arc(p.px, p.py, r, 0, Math.PI*2); ctx.fill();
+    if(p.s.label && p.t > 0.55 && depth > 0.42){
+      ctx.globalAlpha = Math.min(1,(p.t-0.55)*2.2) * depth * 0.95;
+      ctx.font = `italic ${Math.round(10*p.persp + 3)}px Georgia,"Noto Serif",serif`;
+      ctx.fillStyle = "#e6fff0";
+      ctx.fillText(p.s.label, p.px, p.py - r - 8);
+    }
+  }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
