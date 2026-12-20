@@ -11,6 +11,10 @@
   /* ---------- draft (localStorage, images stripped) ---------- */
 
   var memoryDraft = null;
+  var sessionOnly = false; // privacy mode: NO localStorage / IndexedDB writes at all
+
+  function setSessionOnly(on) { sessionOnly = !!on; return sessionOnly; }
+  function isSessionOnly() { return sessionOnly; }
 
   function stripImages(value) {
     if (Array.isArray(value)) {
@@ -46,6 +50,7 @@
   function saveDraft(state) {
     var clean = stripImages(state || {});
     memoryDraft = clean;
+    if (sessionOnly) return clean; // session-only: memory only, nothing persisted
     var s = ls();
     if (s) {
       try { s.setItem(DRAFT_KEY, JSON.stringify(clean)); } catch (e) { /* quota: keep memory copy */ }
@@ -54,6 +59,7 @@
   }
 
   function loadDraft() {
+    if (sessionOnly) return memoryDraft ? JSON.parse(JSON.stringify(memoryDraft)) : null;
     var s = ls();
     if (s) {
       try {
@@ -73,6 +79,78 @@
     var s = ls();
     if (s) { try { s.removeItem(DRAFT_KEY); } catch (e) {} }
     return clearImages();
+  }
+
+  /* Remove every persisted copy (all wishly* localStorage keys +
+     sessionStorage keys + IndexedDB photos) but KEEP the in-memory
+     session copies. Used when privacy mode is switched on: current
+     work stays on screen, nothing remains saved in the browser. */
+  function clearPersisted() {
+    [global.localStorage, global.sessionStorage].forEach(function (store) {
+      if (!store) return;
+      try {
+        var keys = [];
+        for (var i = 0; i < store.length; i++) {
+          var k = store.key(i);
+          if (k && k.indexOf('wishly') === 0) keys.push(k);
+        }
+        keys.forEach(function (k) { store.removeItem(k); });
+      } catch (e) { /* storage unavailable */ }
+    });
+    return clearImages().then(function (ok) {
+      // clearImages wiped memory too; caller re-saves session photos
+      // into memory via saveImage (a no-write in session-only mode).
+      return ok;
+    });
+  }
+
+  /* RESET EVERYTHING: draft, settings, theme, photos, in-memory
+     copies — and delete the whole IndexedDB database so no Wishly
+     data remains saved in this browser. Resolves true only if the
+     persisted copies really were removed. */
+  function resetAll() {
+    memoryDraft = null;
+    memoryImages.clear();
+    var lsOk = true;
+    [global.localStorage, global.sessionStorage].forEach(function (store) {
+      if (!store) return;
+      try {
+        var keys = [];
+        for (var i = 0; i < store.length; i++) {
+          var k = store.key(i);
+          if (k && k.indexOf('wishly') === 0) keys.push(k);
+        }
+        keys.forEach(function (k) { store.removeItem(k); });
+      } catch (e) { lsOk = false; }
+    });
+    return clearImages().then(function (photosOk) {
+      return deleteDatabase().then(function (dbOk) {
+        return lsOk && photosOk && dbOk;
+      });
+    });
+  }
+
+  function deleteDatabase() {
+    if (!global.indexedDB || typeof global.indexedDB.deleteDatabase !== 'function') {
+      return Promise.resolve(true); // store already cleared / no IDB
+    }
+    var closeFirst = dbPromise
+      ? dbPromise.then(function (db) { try { db.close(); } catch (e) {} }).catch(function () {})
+      : Promise.resolve();
+    return closeFirst.then(function () {
+      dbPromise = null;
+      return new Promise(function (resolve) {
+        var settled = false;
+        var done = function (ok) { if (!settled) { settled = true; resolve(ok); } };
+        try {
+          var req = global.indexedDB.deleteDatabase(DB_NAME);
+          req.onsuccess = function () { done(true); };
+          req.onerror = function () { done(false); };
+          req.onblocked = function () { done(false); };
+          setTimeout(function () { done(false); }, 3000);
+        } catch (e) { done(false); }
+      });
+    });
   }
 
   /* ---------- images (IndexedDB, in-memory fallback) ---------- */
@@ -150,6 +228,7 @@
     return toDataUrl(blobOrDataUrl).then(function (dataUrl) {
       var record = { id: key, dataUrl: dataUrl, seq: Date.now() * 1000 + (seqCounter++ % 1000) };
       memoryImages.set(key, record);
+      if (sessionOnly) return { id: key, dataUrl: dataUrl }; // no IndexedDB write
       return tx('readwrite', function (store) { return store.put(record); })
         .then(function () { return { id: key, dataUrl: dataUrl }; })
         .catch(function () { return { id: key, dataUrl: dataUrl }; }); // memory fallback
@@ -164,6 +243,7 @@
   }
 
   function getImages() {
+    if (sessionOnly) return Promise.resolve(sorted(Array.from(memoryImages.values())));
     return tx('readonly', function (store) { return store.getAll(); })
       .then(function (records) {
         if (Array.isArray(records) && records.length) return sorted(records);
@@ -198,6 +278,10 @@
     loadDraft: loadDraft,
     clearDraft: clearDraft,
     clearAll: clearDraft,
+    resetAll: resetAll,
+    clearPersisted: clearPersisted,
+    setSessionOnly: setSessionOnly,
+    isSessionOnly: isSessionOnly,
     saveImage: saveImage,
     getImages: getImages,
     deleteImage: deleteImage,

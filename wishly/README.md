@@ -22,8 +22,20 @@ Made by **BenCraft-IO**.
   IndexedDB), so closing the tab doesn't lose your work. Nothing ever
   leaves your device until you send the file yourself. Photos are site
   data, so clearing browser cache/history does **not** remove them —
-  use the ✕ on a photo, **Remove all photos**, or **Clear draft**
-  (which deletes the text and the photos) inside Wishly.
+  use the ✕ on a photo, **Remove all photos**, or **🧹 Reset
+  everything** inside Wishly (deletes draft, notes, photos, theme and
+  settings, and removes the whole Wishly database from the browser).
+- **🔒 Privacy mode** ("Don't save my draft"): session-only — Wishly
+  writes nothing to `localStorage` or IndexedDB at all, deletes any
+  previously saved copies, and your work vanishes when the tab closes.
+- Fun tools: **🎲 random wish generator** (English + বাংলা, per
+  occasion), a sticker row that inserts at your cursor, an autosave
+  indicator, a confetti celebration on download, and keyboard
+  shortcuts (`Ctrl/⌘+S` download, `Ctrl/⌘+Enter` fullscreen preview).
+- Friendly **4-step creator** (1 Occasion & Theme → 2 Words →
+  3 Photos & Notes → 4 Preview & Share) with progress indicator,
+  large touch targets, and a sticky Preview/Download bar on mobile —
+  in a vibrant deep-plum/violet + coral + teal palette.
 
 ## Themes
 
@@ -76,6 +88,8 @@ WishlyThemes.getOccasion(id)   // occasion object (falls back to first occasion)
 WishlyStorage.saveDraft(state)           // localStorage 'wishly-draft-v1', images stripped
 WishlyStorage.loadDraft()                // -> state | null
 await WishlyStorage.clearDraft()        // deletes draft text AND IndexedDB photos
+await WishlyStorage.resetAll()          // EVERYTHING: draft+settings+photos+database deleted
+WishlyStorage.setSessionOnly(true)      // privacy mode: no storage writes at all
 await WishlyStorage.saveImage(id, blobOrDataUrl)  // IndexedDB 'wishly-db' / 'images'
 await WishlyStorage.getImages()                   // -> [{id, dataUrl}]
 await WishlyStorage.deleteImage(id)
@@ -109,6 +123,8 @@ generated page respects `prefers-reduced-motion`.
 
 Everything runs locally. Drafts and photos stay in your browser's storage
 on your device; the exported file contains only what you put in it.
+**🧹 Reset everything** removes all Wishly data from the browser, and
+**🔒 privacy mode** prevents anything from being saved in the first place.
 
 ## License
 

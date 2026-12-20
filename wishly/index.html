@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="Wishly by BenCraft-IO — create beautiful animated greeting wishes and download them as a single HTML file.">
-<meta name="theme-color" content="#f7c8d8">
+<meta name="theme-color" content="#3b1155">
 <title>Wishly by BenCraft-IO — Create a wish they'll keep</title>
 <link rel="stylesheet" href="css/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%8C%3C/text%3E%3C/svg%3E">
@@ -87,61 +87,87 @@
   <!-- ============ CREATOR ============ -->
   <section class="section creator" id="creator" aria-labelledby="creatorTitle">
     <h2 id="creatorTitle" class="section-title">Create your wish</h2>
-    <p class="section-sub">Everything updates live. Your draft autosaves on this device only.</p>
+    <p class="section-sub">Everything updates live. Your draft autosaves on this device only — or switch on privacy mode and nothing is saved at all.</p>
     <p class="draft-status" id="draftStatus" role="status" aria-live="polite"></p>
+    <div class="creator-toolbar glass" role="group" aria-label="Privacy and reset">
+      <span class="save-indicator" id="saveIndicator" role="status" aria-live="polite">💾 Autosave on</span>
+      <label class="toggle privacy-toggle">
+        <input type="checkbox" id="privacyToggle">
+        <span class="toggle-ui" aria-hidden="true"></span>
+        <span>🔒 Don't save my draft <small>(session-only)</small></span>
+      </label>
+      <button type="button" class="btn btn-reset" id="resetBtnTop">🧹 Reset everything</button>
+    </div>
 
-    <div class="creator-layout">
+    <nav class="wizard-progress glass" aria-label="Creation steps">
+      <ol class="wizard-steps">
+        <li><button type="button" class="wizard-step" data-goto-step="1"><span class="wizard-dot">1</span><span class="wizard-step-label">🎉 Occasion &amp; Theme</span></button></li>
+        <li><button type="button" class="wizard-step" data-goto-step="2"><span class="wizard-dot">2</span><span class="wizard-step-label">💌 Words</span></button></li>
+        <li><button type="button" class="wizard-step" data-goto-step="3"><span class="wizard-dot">3</span><span class="wizard-step-label">📸 Photos &amp; Notes</span></button></li>
+        <li><button type="button" class="wizard-step" data-goto-step="4"><span class="wizard-dot">4</span><span class="wizard-step-label">🚀 Preview &amp; Share</span></button></li>
+      </ol>
+      <div class="wizard-bar" aria-hidden="true"><span id="wizardBarFill"></span></div>
+      <p class="wizard-status" id="wizardStatus" role="status" aria-live="polite">Step 1 of 4 — pick an occasion and a theme you love.</p>
+    </nav>
+
+    <div class="creator-layout" id="creatorLayout" data-step="1">
       <form class="creator-form glass" id="creatorForm" novalidate>
-        <fieldset>
+        <fieldset data-step="1">
           <legend><span aria-hidden="true">🎉</span> Occasion</legend>
           <label class="field">
-            <span class="field-label">Occasion</span>
+            <span class="field-label">🎉 Occasion</span>
             <select id="occasionSelect" name="occasion"></select>
           </label>
         </fieldset>
 
-        <fieldset>
+        <fieldset data-step="1">
           <legend><span aria-hidden="true">🎨</span> Theme</legend>
           <div class="theme-grid" id="themeGrid" role="radiogroup" aria-label="Choose a theme"></div>
           <p class="field-hint" id="premiumWarning" hidden>⚠️ A premium theme is currently selected from a saved draft. Export is disabled — please pick a free theme to download your wish.</p>
         </fieldset>
 
-        <fieldset>
+        <fieldset data-step="2">
           <legend><span aria-hidden="true">💌</span> Your words</legend>
           <div class="field-row">
             <label class="field">
-              <span class="field-label">Recipient's name</span>
+              <span class="field-label">👤 Recipient's name</span>
               <input type="text" id="recipientInput" name="recipient" maxlength="60" placeholder="e.g. Ayesha" autocomplete="off">
             </label>
             <label class="field">
-              <span class="field-label">Your name (sender)</span>
+              <span class="field-label">✍️ Your name (sender)</span>
               <input type="text" id="senderInput" name="sender" maxlength="60" placeholder="e.g. Ben" autocomplete="off">
             </label>
           </div>
           <label class="field">
-            <span class="field-label">Headline</span>
+            <span class="field-label">✨ Headline</span>
             <input type="text" id="headlineInput" name="headline" maxlength="90" placeholder="e.g. Happy Birthday!" autocomplete="off">
           </label>
           <label class="field">
-            <span class="field-label">Message</span>
+            <span class="field-label">💬 Message</span>
             <textarea id="messageInput" name="message" rows="5" maxlength="1200" placeholder="Write something from the heart…"></textarea>
             <span class="char-count" id="messageCount" aria-hidden="true"></span>
           </label>
+          <div class="wish-tools">
+            <button type="button" class="btn btn-soft btn-sm" id="randomWishBtn">🎲 Surprise me with a wish</button>
+            <button type="button" class="btn btn-soft btn-sm" id="randomWishBnBtn">🎲 বাংলা শুভেচ্ছা</button>
+          </div>
+          <div class="sticker-row" id="stickerRow" role="group" aria-label="Insert a sticker into your message"></div>
           <label class="field">
-            <span class="field-label">Secret surprise <span class="optional">(optional)</span></span>
+            <span class="field-label">🤫 Secret surprise <span class="optional">(optional)</span></span>
             <input type="text" id="secretInput" name="secret" maxlength="200" placeholder="Hidden behind the surprise button…" autocomplete="off">
             <span class="field-hint">Revealed only when they tap “A surprise for you”.</span>
           </label>
         </fieldset>
 
-        <fieldset>
+        <fieldset data-step="3">
           <legend><span aria-hidden="true">📝</span> Little notes</legend>
           <div id="notesList"></div>
+          <p class="empty-hint" id="notesEmpty">💭 No notes yet — add a tiny memory, a reason you admire them, or a promise. They appear as little cards in your greeting.</p>
           <button type="button" class="btn btn-soft" id="addNoteBtn">＋ Add a note</button>
           <p class="field-hint">Small cards inside your greeting — a memory, a reason, a promise.</p>
         </fieldset>
 
-        <fieldset>
+        <fieldset data-step="3">
           <legend><span aria-hidden="true">🖼️</span> Photos</legend>
           <label class="upload-box" for="imageInput">
             <span class="upload-icon" aria-hidden="true">🌷</span>
@@ -149,28 +175,29 @@
           </label>
           <input type="file" id="imageInput" accept="image/*" multiple class="visually-hidden">
           <div class="thumb-row" id="thumbRow" aria-live="polite"></div>
+          <p class="empty-hint" id="photosEmpty">🌷 No photos yet — a favourite picture together makes any wish unforgettable. (Optional, of course.)</p>
           <div class="photo-actions">
             <button type="button" class="btn btn-danger-ghost btn-sm" id="removeAllPhotosBtn" hidden>🗑️ Remove all photos</button>
           </div>
           <p class="field-hint" id="imageHint">Up to 8 photos. They are embedded into your downloaded file.</p>
         </fieldset>
 
-        <fieldset>
+        <fieldset data-step="3">
           <legend><span aria-hidden="true">🌈</span> Colors</legend>
           <div class="preset-row" id="presetRow" role="group" aria-label="Color presets"></div>
           <div class="field-row">
             <label class="field color-field">
-              <span class="field-label">Accent color</span>
+              <span class="field-label">🎨 Accent color</span>
               <input type="color" id="accentColor" name="accent" value="#e5638c">
             </label>
             <label class="field color-field">
-              <span class="field-label">Background color</span>
+              <span class="field-label">🖼️ Background color</span>
               <input type="color" id="bgColor" name="bg" value="#fdf3f0">
             </label>
           </div>
         </fieldset>
 
-        <fieldset>
+        <fieldset data-step="3">
           <legend><span aria-hidden="true">✨</span> Magic touches</legend>
           <div class="toggle-list">
             <label class="toggle"><input type="checkbox" id="animHearts"><span class="toggle-ui" aria-hidden="true"></span><span>💗 Floating hearts</span></label>
@@ -181,17 +208,36 @@
           </div>
         </fieldset>
 
+        <div class="wizard-final" data-step="4" hidden>
+          <p class="wizard-final-emoji" aria-hidden="true">🎀</p>
+          <h3>Your wish is ready!</h3>
+          <p>Take a look at the preview, open the envelope like they will, then download your greeting file or share it straight away.</p>
+          <div class="wizard-final-actions">
+            <button type="button" class="btn btn-soft" id="wizardPreviewBtn">👀 Fullscreen preview</button>
+            <button type="button" class="btn btn-primary" id="wizardDownloadBtn">⬇ Download greeting</button>
+            <button type="button" class="btn btn-soft" id="wizardShareBtn">↗ Share…</button>
+          </div>
+          <p class="field-hint">Want to change something? Tap any step above — your work stays saved as you go.</p>
+        </div>
+
+        <div class="wizard-nav">
+          <button type="button" class="btn btn-ghost" id="wizardBack">← Back</button>
+          <span class="wizard-nav-count" id="wizardNavCount">Step 1 of 4</span>
+          <button type="button" class="btn btn-primary" id="wizardNext">Continue →</button>
+        </div>
+
         <div class="form-actions">
-          <button type="button" class="btn btn-danger-ghost" id="clearDraftBtn">Clear draft</button>
+          <span class="shortcut-hint">⌨️ <kbd>Ctrl/⌘+S</kbd> download · <kbd>Ctrl/⌘+Enter</kbd> preview</span>
+          <button type="button" class="btn btn-reset" id="resetBtn">🧹 Reset everything</button>
         </div>
       </form>
 
       <!-- Preview column -->
-      <div class="preview-col">
+      <div class="preview-col" id="previewCol">
         <div class="preview-sticky">
           <div class="phone-frame" aria-label="Live preview of your greeting">
             <div class="phone-notch" aria-hidden="true"></div>
-            <div class="phone-screen" id="phoneScreen"></div>
+            <div class="phone-screen" id="phoneScreen"><div class="preview-skeleton" aria-hidden="true"><span class="sk sk-line sk-short"></span><span class="sk sk-title"></span><span class="sk sk-line"></span><span class="sk sk-line"></span><span class="sk sk-card"></span></div></div>
           </div>
           <div class="preview-actions">
             <button type="button" class="btn btn-soft" id="fullscreenBtn">⛶ Fullscreen preview</button>
@@ -213,10 +259,16 @@
   </section>
 </main>
 
+<div class="mobile-action-bar" role="group" aria-label="Quick actions">
+  <button type="button" class="btn btn-soft" id="mobilePreviewBtn">👀 Preview</button>
+  <button type="button" class="btn btn-primary" id="mobileDownloadBtn">⬇ Download</button>
+</div>
+
 <footer class="site-footer">
   <p class="footer-logo">💌 Wishly</p>
   <p>Made with ♡ by <strong>BenCraft-IO</strong> — wishes worth keeping.</p>
   <p class="footer-small">Your drafts and photos never leave this device. Premium themes are coming soon; everything free today stays free.</p>
+  <p><button type="button" class="btn btn-danger-ghost btn-sm" id="resetBtnFooter">🧹 Reset everything — delete all Wishly data from this browser</button></p>
 </footer>
 
 <!-- Fullscreen preview overlay -->
@@ -238,6 +290,19 @@
     <div class="modal-actions">
       <button type="button" class="btn btn-soft" id="premiumPreviewBtn">Preview it in gallery</button>
       <button type="button" class="btn btn-primary" id="premiumCloseBtn">Got it</button>
+    </div>
+  </div>
+</div>
+
+<!-- Reset confirmation modal -->
+<div class="overlay overlay-center" id="resetModal" hidden>
+  <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+    <p class="modal-emoji" aria-hidden="true">🧹</p>
+    <h2 id="resetTitle">Reset everything?</h2>
+    <p>This deletes your draft, notes, photos, theme and settings from this browser and starts completely fresh. <strong>No Wishly data will remain saved here.</strong> Greeting files you already downloaded are not affected.</p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-soft" id="resetCancelBtn">Keep my work</button>
+      <button type="button" class="btn btn-reset" id="resetConfirmBtn">Yes, reset everything</button>
     </div>
   </div>
 </div>

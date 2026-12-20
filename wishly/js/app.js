@@ -37,6 +37,66 @@
     { name: 'Vintage sepia', accent: '#9a6b3f', bg: '#f7efe0' }
   ];
   var MAX_IMAGES = 8;
+  var STICKERS = ['💗','🌸','🎂','✨','🎁','🌙','🍀','💐','⭐','🎉','🕊️','🌈','🧸','🍰','💌','🔥'];
+  /* Random wish bank — English + Bangla, per occasion */
+  var WISH_BANK = {
+    birthday: { en: [
+      'May this year bring you closer to every dream you whispered to the stars. Happy Birthday!',
+      'Another year of you in the world — and the world is better for it. Have the happiest birthday!',
+      'Cake, laughter, and people who love you: may your day overflow with all three.'],
+      bn: ['জন্মদিনের অনেক অনেক শুভেচ্ছা! তোমার জীবন হোক হাসি, সুখ আর সাফল্যে ভরা। 🎂',
+      'আজকের দিনটা তোমার মতোই সুন্দর হোক। শুভ জন্মদিন! নতুন বছরটা নিয়ে আসুক সব স্বপ্নের পূরণ।',
+      'তুমি পৃথিবীতে এসেছিলে বলেই পৃথিবীটা একটু বেশি সুন্দর। শুভ জন্মদিন! 💗'] },
+    love: { en: [
+      'You are my favourite hello and my hardest goodbye. I love you, today and always.',
+      'In a world of billions, my heart found you — and it chooses you every single day.',
+      'Loving you is the easiest thing I have ever done.'],
+      bn: ['তুমি আমার প্রতিদিনের সবচেয়ে সুন্দর মুহূর্ত। ভালোবাসি তোমাকে, আজীবন। 💗',
+      'কোটি মানুষের ভিড়ে আমার হৃদয় তোমাকেই বেছে নিয়েছে — প্রতিদিন, প্রতিক্ষণ।',
+      'তোমার হাসিতেই আমার পৃথিবী। ভালোবাসা রইলো অন্তহীন।'] },
+    friendship: { en: [
+      'Good friends are like stars — you do not always see them, but you know they are there. Thank you for always being there.',
+      'Life gave me many things, but a friend like you is the best of them.',
+      'Here is to the laughs we cannot explain and the memories we will never forget.'],
+      bn: ['বন্ধু মানে শুধু পাশে থাকা নয়, মন থেকে পাশে থাকা। তুমি ঠিক তেমনই একজন। 🤝',
+      'জীবনে অনেক কিছু পেয়েছি, কিন্তু তোমার মতো বন্ধু পাওয়াটাই সবচেয়ে বড় পাওয়া।',
+      'হাসি, আড্ডা আর অজস্র স্মৃতির জন্য ধন্যবাদ, বন্ধু।'] },
+    anniversary: { en: [
+      'Another year, another chapter of us — and I would still choose you in every lifetime.',
+      'Happy anniversary to the person who makes forever sound too short.',
+      'Our story is my favourite. Thank you for writing it with me, every day.'],
+      bn: ['আরেকটা বছর, আরেকটা অধ্যায় আমাদের গল্পের। প্রতিটি জন্মে তোমাকেই চাই। 💍',
+      'শুভ বিবাহবার্ষিকী! তুমি পাশে থাকলে চিরকালটাও ছোট মনে হয়।',
+      'আমাদের গল্পটাই আমার সবচেয়ে প্রিয়। প্রতিদিনের জন্য ধন্যবাদ।'] },
+    eid: { en: [
+      'Eid Mubarak! May Allah fill your home with peace, your heart with gratitude, and your table with loved ones.',
+      'Wishing you an Eid full of blessings, sweet moments, and answered duas. Eid Mubarak!',
+      'May the joy of Eid stay with you long after the moon has set. Eid Mubarak!'],
+      bn: ['ঈদ মোবারক! আল্লাহ তোমার জীবন ভরে দিন শান্তি, বরকত আর প্রিয়জনদের ভালোবাসায়। 🌙',
+      'তোমার সব দোয়া কবুল হোক। ঈদের আনন্দ থাকুক সারা বছর জুড়ে। ঈদ মোবারক!',
+      'চাঁদের হাসির মতোই উজ্জ্বল হোক তোমার ঈদ। ঈদ মোবারক!'] },
+    congratulations: { en: [
+      'You did it — and you made it look easy. Congratulations on this amazing achievement!',
+      'Hard work, heart, and courage: you brought all three. So proud of you!',
+      'This is only the beginning. Congratulations, and onward to even greater things!'],
+      bn: ['অভিনন্দন! তোমার পরিশ্রম আর মেধার ফল আজ সবার সামনে। আমরা গর্বিত! 🎉',
+      'তুমি পেরেছো! এই সাফল্য তোমার প্রাপ্য ছিল। অনেক অনেক অভিনন্দন।',
+      'এটা তো শুধু শুরু — সামনে আরও বড় সাফল্য অপেক্ষা করছে। অভিনন্দন!'] },
+    'thank-you': { en: [
+      'Thank you — for your kindness, your time, and your heart. It meant more than you know.',
+      'Some people make the world softer just by being in it. Thank you for being one of them.',
+      'Words are small, but my gratitude is not. Thank you, truly.'],
+      bn: ['ধন্যবাদ — তোমার দয়া, সময় আর আন্তরিকতার জন্য। এটা আমার কাছে অনেক বড়। 🙏',
+      'কিছু মানুষ পৃথিবীটাকে নরম করে দেয় শুধু থাকলেই। তুমি তাদের একজন। ধন্যবাদ।',
+      'কথা ছোট, কিন্তু কৃতজ্ঞতা অনেক বড়। মন থেকে ধন্যবাদ।'] },
+    'good-luck': { en: [
+      'Good luck! You have prepared, you are ready — now go shine.',
+      'Luck favours the brave, and you are one of the bravest I know. You have got this!',
+      'Sending you all my luck and belief. Go show them what you can do!'],
+      bn: ['শুভকামনা রইলো! তুমি প্রস্তুত, এখন শুধু নিজের সেরাটা দাও। 🍀',
+      'ভাগ্য সাহসীদের পক্ষে থাকে — আর তুমি তাদেরই একজন। তুমি পারবেই!',
+      'আমার সব শুভকামনা তোমার সাথে। এগিয়ে যাও, জয় তোমারই হবে!'] }
+  };
 
   /* ---------- normalize theme / occasion data from WishlyThemes ---------- */
   function asArray(data) {
@@ -138,6 +198,9 @@
   var overlayOpened = false;
   var overlayThemeOverride = null;
   var lastFocus = null;
+  var sessionOnly = false;      // privacy mode: nothing written to browser storage
+  var lastWishKey = '';         // avoid repeating the same random wish
+  var lastTextField = null;     // sticker insertion target
 
   function mergeState(saved) {
     if (!saved || typeof saved !== 'object') return;
@@ -449,6 +512,9 @@
       sw.appendChild(el('span', 'sw-for', 'For someone special'));
       sw.appendChild(el('span', 'sw-emoji', theme.emoji));
       sw.appendChild(el('span', 'sw-headline', theme.name));
+      ['✦', '♡', '✿'].forEach(function (glyph, gi) {
+        sw.appendChild(el('span', 'sw-float f-' + 'abc'[gi], glyph));
+      });
       card.appendChild(sw);
 
       var body = el('div', 'template-body');
@@ -641,10 +707,13 @@
       t.appendChild(rm);
       row.appendChild(t);
     });
+
     var removeAllBtn = $('removeAllPhotosBtn');
     if (removeAllBtn) removeAllBtn.hidden = images.length === 0;
     $('imageHint').textContent = images.length
-      ? images.length + ' of ' + MAX_IMAGES + ' photos added — saved on this device with your draft (tap ✕ to remove). Embedded into your downloaded file.'
+      ? images.length + ' of ' + MAX_IMAGES + ' photos added — ' +
+        (sessionOnly ? 'kept only in this tab, never saved (tap ✕ to remove).' : 'saved on this device with your draft (tap ✕ to remove).') +
+        ' Embedded into your downloaded file.'
       : 'Up to ' + MAX_IMAGES + ' photos. They are embedded into your downloaded file.';
   }
 
@@ -698,23 +767,35 @@
 
   /* ---------- autosave / restore ---------- */
   var saveTimer = null;
+  function setSaveIndicator(mode, text) {
+    var ind = $('saveIndicator');
+    if (!ind) return;
+    ind.className = 'save-indicator' + (mode ? ' ' + mode : '');
+    ind.textContent = text;
+  }
   function scheduleSave() {
+    if (sessionOnly) { setSaveIndicator('private', '🔒 Session-only — nothing is being saved'); return; }
+    setSaveIndicator('saving', '● Saving…');
     clearTimeout(saveTimer);
     saveTimer = setTimeout(saveDraft, 450);
   }
   function saveDraft() {
+    if (sessionOnly) return; // privacy mode: never write to browser storage
     var s = storage();
     var status = $('draftStatus');
     if (!s || typeof s.saveDraft !== 'function') {
       status.textContent = 'Draft autosave is unavailable in this browser session.';
+      setSaveIndicator('', '⚠️ Autosave unavailable');
       return;
     }
     safeCall(s.saveDraft.bind(s), JSON.parse(JSON.stringify(state))).then(function () {
       var time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       status.textContent = '💾 Draft saved on this device · ' + time;
+      setSaveIndicator('', '✓ Saved ' + time);
     });
   }
   function update() {
+    refreshEmptyHints();
     renderPreview();
     if (!$('previewOverlay').hidden) renderOverlay();
     scheduleSave();
@@ -794,7 +875,7 @@
     buildThumbs(); update();
     done.then(function (ok) {
       toast(ok === false
-        ? 'Photo removed from the preview, but this browser would not delete its saved copy — try Clear draft.'
+        ? 'Photo removed from the preview, but this browser would not delete its saved copy — try Reset everything.'
         : '🗑️ Photo removed from this device.');
     });
   }
@@ -808,7 +889,7 @@
     buildThumbs(); update();
     done.then(function (ok) {
       toast(ok === false
-        ? 'Photos removed from the preview, but this browser would not delete the saved copies — try Clear draft.'
+        ? 'Photos removed from the preview, but this browser would not delete the saved copies — try Reset everything.'
         : '🗑️ All photos removed from this device.');
     });
   }
@@ -846,6 +927,65 @@
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
 
+  /* ---------- fun: celebration, random wishes, stickers ---------- */
+  function celebrate() {
+    if (reducedMotion) return;
+    var wrap = el('div', 'celebration');
+    wrap.setAttribute('aria-hidden', 'true');
+    var glyphs = ['💗', '🎉', '✨', '🌸', '🎊', '⭐', '💌'];
+    for (var i = 0; i < 42; i++) {
+      var sp = el('span', null, glyphs[i % glyphs.length]);
+      sp.style.left = (Math.random() * 98) + 'vw';
+      sp.style.fontSize = (15 + Math.random() * 22) + 'px';
+      sp.style.animationDuration = (1.7 + Math.random() * 1.6) + 's';
+      sp.style.animationDelay = (Math.random() * 0.5) + 's';
+      wrap.appendChild(sp);
+    }
+    document.body.appendChild(wrap);
+    setTimeout(function () { wrap.remove(); }, 3900);
+  }
+
+  function randomWish(lang) {
+    var bank = WISH_BANK[state.occasion] || WISH_BANK.birthday;
+    var list = bank[lang] || bank.en;
+    var idx = Math.floor(Math.random() * list.length);
+    var key = state.occasion + ':' + lang + ':' + idx;
+    if (list.length > 1 && key === lastWishKey) idx = (idx + 1) % list.length;
+    lastWishKey = state.occasion + ':' + lang + ':' + idx;
+    state.message = list[idx];
+    $('messageInput').value = state.message;
+    updateCharCount();
+    update();
+    burst($('phoneScreen'));
+    toast(lang === 'bn' ? '🎲 বাংলা শুভেচ্ছা বসানো হয়েছে — চাইলে বদলে নাও!' : '🎲 A wish appeared! Edit it to make it yours.');
+  }
+
+  function buildStickers() {
+    var row = $('stickerRow');
+    if (!row) return;
+    row.innerHTML = '';
+    STICKERS.forEach(function (sticker) {
+      var b = el('button', 'sticker-btn', sticker);
+      b.type = 'button';
+      b.title = 'Insert ' + sticker;
+      b.setAttribute('aria-label', 'Insert sticker ' + sticker + ' into your message');
+      b.addEventListener('click', function () { insertSticker(sticker); });
+      row.appendChild(b);
+    });
+  }
+  function insertSticker(sticker) {
+    var field = (lastTextField && document.contains(lastTextField)) ? lastTextField : $('messageInput');
+    var start = field.selectionStart != null ? field.selectionStart : field.value.length;
+    var end = field.selectionEnd != null ? field.selectionEnd : field.value.length;
+    var max = field.maxLength > 0 ? field.maxLength : Infinity;
+    var next = (field.value.slice(0, start) + sticker + field.value.slice(end)).slice(0, max);
+    field.value = next;
+    field.focus();
+    var pos = Math.min(start + sticker.length, next.length);
+    try { field.setSelectionRange(pos, pos); } catch (e) { /* noop */ }
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
   /* ---------- export / share / copy ---------- */
   function exportImages() {
     return images.map(function (i) { return { id: i.id, dataUrl: i.dataUrl, name: i.name }; });
@@ -872,7 +1012,8 @@
     try {
       var res = ex.downloadHTML(JSON.parse(JSON.stringify(state)), exportImages(), filename());
       Promise.resolve(res).then(function () {
-        toast('⬇ Downloaded! Send the file to ' + (state.recipient.trim() || 'them') + ' anywhere.');
+        celebrate();
+        toast('🎉 Downloaded! Send the file to ' + (state.recipient.trim() || 'them') + ' anywhere.');
       }).catch(function () { toast('Something went wrong creating the file. Please try again.'); });
     } catch (e) { toast('Something went wrong creating the file. Please try again.'); }
   }
@@ -934,43 +1075,129 @@
     ta.remove();
   }
 
-  /* ---------- clear draft (two-tap confirm) ---------- */
-  var clearArmed = false, clearTimer = null;
-  function clearAll() {
-    var btn = $('clearDraftBtn');
-    if (!clearArmed) {
-      clearArmed = true;
-      btn.textContent = 'Tap again to clear everything';
-      clearTimer = setTimeout(function () { clearArmed = false; btn.textContent = 'Clear draft'; }, 3500);
-      return;
-    }
-    clearTimeout(clearTimer);
-    clearArmed = false;
-    btn.textContent = 'Clear draft';
-    /* Cancel any pending autosave, and do NOT call update() below —
-       it would re-save the fresh default state as a new "draft",
-       which then "restores" on the next visit. */
-    clearTimeout(saveTimer);
+  /* ---------- reset everything + privacy mode ---------- */
+  function openReset() {
+    lastFocus = document.activeElement;
+    $('resetModal').hidden = false;
+    document.body.style.overflow = 'hidden';
+    $('resetConfirmBtn').focus();
+  }
+  function closeReset() {
+    $('resetModal').hidden = true;
+    document.body.style.overflow = '';
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  function resetEverything() {
+    closeReset();
+    clearTimeout(saveTimer); // a pending autosave must not resurrect the draft
     state = defaultState();
     images = [];
     previewOpened = false;
+    overlayOpened = false;
+    lastWishKey = '';
+    if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
     var s = storage();
-    var jobs = [];
-    if (s) {
-      if (typeof s.clearDraft === 'function') jobs.push(safeCall(s.clearDraft.bind(s)));
-      if (typeof s.clearImages === 'function') jobs.push(safeCall(s.clearImages.bind(s)));
-    }
-    buildNotes(); buildThumbs(); syncForm(); renderPreview();
-    $('draftStatus').textContent = 'Draft cleared. A fresh canvas awaits ✨';
-    Promise.all(jobs).then(function (results) {
-      toast(results.indexOf(false) !== -1
-        ? 'Draft cleared, but this browser would not delete the saved photos — clear site data for this page in browser settings.'
-        : '🧹 Draft and photos cleared from this device.');
+    var job;
+    if (s && typeof s.resetAll === 'function') job = safeCall(s.resetAll.bind(s));
+    else if (s && typeof s.clearDraft === 'function') job = safeCall(s.clearDraft.bind(s));
+    else job = Promise.resolve(true);
+    buildNotes(); buildThumbs(); syncForm(); renderPreview(); goToStep(1, false);
+    $('draftStatus').textContent = sessionOnly
+      ? '🧹 Reset done. Privacy mode is still on — nothing will be saved.'
+      : '🧹 Reset done — a fresh canvas. Nothing is saved until you start typing.';
+    setSaveIndicator(sessionOnly ? 'private' : '',
+      sessionOnly ? '🔒 Session-only — nothing is being saved' : '💾 Autosave on');
+    Promise.resolve(job).then(function (ok) {
+      toast(ok === false
+        ? 'Reset done, but this browser would not delete some saved data — clear site data for this page in browser settings.'
+        : '🧹 Everything reset — no data saved in this browser.');
     });
   }
 
+  function setPrivacyMode(on) {
+    sessionOnly = !!on;
+    var s = storage();
+    if (s && typeof s.setSessionOnly === 'function') s.setSessionOnly(sessionOnly);
+    clearTimeout(saveTimer);
+    if (sessionOnly) {
+      /* Delete already-saved copies, keep current work in memory only. */
+      var sessionImages = images.slice();
+      var job = (s && typeof s.clearPersisted === 'function')
+        ? safeCall(s.clearPersisted.bind(s)) : Promise.resolve(true);
+      Promise.resolve(job).then(function () {
+        sessionImages.forEach(function (img) { persistImage(img); }); // memory-only now
+        buildThumbs();
+      });
+      setSaveIndicator('private', '🔒 Session-only — nothing is being saved');
+      $('draftStatus').textContent = '🔒 Privacy mode on: your draft and photos live only in this tab and vanish when you close it. Previously saved copies were deleted.';
+      toast('🔒 Privacy mode on — nothing will be saved in this browser.');
+    } else {
+      setSaveIndicator('saving', '● Saving…');
+      $('draftStatus').textContent = 'Autosave is back on — your draft will be saved on this device.';
+      images.forEach(function (img) { persistImage(img); });
+      saveDraft();
+      toast('💾 Autosave back on.');
+    }
+    buildThumbs();
+  }
+
+
+  /* ---------- step-by-step wizard ---------- */
+  var currentStep = 1;
+  var STEP_TEXT = [
+    'Step 1 of 4 — pick an occasion and a theme you love.',
+    'Step 2 of 4 — write your words. A random wish or sticker can help!',
+    'Step 3 of 4 — add notes, photos, colours and a little magic.',
+    'Step 4 of 4 — preview it, then download or share your greeting.'
+  ];
+  function goToStep(n, focusPanel) {
+    currentStep = Math.min(4, Math.max(1, n));
+    var layout = $('creatorLayout');
+    if (layout) layout.setAttribute('data-step', String(currentStep));
+    document.querySelectorAll('#creatorForm [data-step]').forEach(function (panel) {
+      var mine = Number(panel.getAttribute('data-step')) === currentStep;
+      panel.hidden = !mine;
+      if (mine) { panel.classList.remove('step-enter'); void panel.offsetWidth; panel.classList.add('step-enter'); }
+    });
+    document.querySelectorAll('.wizard-step').forEach(function (btn) {
+      var step = Number(btn.getAttribute('data-goto-step'));
+      btn.classList.toggle('is-current', step === currentStep);
+      btn.classList.toggle('is-done', step < currentStep);
+      if (step === currentStep) btn.setAttribute('aria-current', 'step');
+      else btn.removeAttribute('aria-current');
+      var dot = btn.querySelector('.wizard-dot');
+      if (dot) dot.textContent = step < currentStep ? '✓' : String(step);
+    });
+    var fill = $('wizardBarFill');
+    if (fill) fill.style.width = (currentStep / 4 * 100) + '%';
+    var status = $('wizardStatus');
+    if (status) status.textContent = STEP_TEXT[currentStep - 1];
+    var count = $('wizardNavCount');
+    if (count) count.textContent = 'Step ' + currentStep + ' of 4';
+    var back = $('wizardBack'), next = $('wizardNext');
+    if (back) back.disabled = currentStep === 1;
+    if (next) {
+      next.hidden = currentStep === 4;
+      next.textContent = currentStep === 3 ? 'Preview & Share →' : 'Continue →';
+    }
+    refreshEmptyHints();
+    if (focusPanel) {
+      var first = document.querySelector('#creatorForm [data-step="' + currentStep + '"] legend, #creatorForm [data-step="' + currentStep + '"] h3');
+      var creator = $('creator');
+      if (creator && window.innerWidth <= 900) creator.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+      if (first) { first.setAttribute('tabindex', '-1'); first.focus({ preventScroll: true }); }
+    }
+  }
+  function refreshEmptyHints() {
+    var notes = $('notesEmpty'), photos = $('photosEmpty');
+    if (notes) notes.hidden = !!(state.notes && state.notes.length);
+    if (photos) photos.hidden = !!(images && images.length);
+  }
+
   /* ---------- wire events ---------- */
+  var wired = false;
   function wire() {
+    if (wired) return; wired = true;
     $('creatorForm').addEventListener('submit', function (e) { e.preventDefault(); });
     $('occasionSelect').addEventListener('change', function (e) { setOccasion(e.target.value, false); });
 
@@ -1040,15 +1267,59 @@
     $('premiumModal').addEventListener('click', function (e) { if (e.target === this) closePremium(); });
 
     document.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape') return;
-      if (!$('premiumModal').hidden) closePremium();
-      else if (!$('previewOverlay').hidden) closeOverlay();
+      if (e.key === 'Escape') {
+        if (!$('resetModal').hidden) closeReset();
+        else if (!$('premiumModal').hidden) closePremium();
+        else if (!$('previewOverlay').hidden) closeOverlay();
+        return;
+      }
+      var mod = e.ctrlKey || e.metaKey;
+      if (mod && (e.key === 's' || e.key === 'S')) { e.preventDefault(); download(); }
+      else if (mod && e.key === 'Enter') { e.preventDefault(); openOverlay(null); }
     });
+
+    /* sticker target = last text field the user touched */
+    ['recipientInput', 'senderInput', 'headlineInput', 'messageInput', 'secretInput'].forEach(function (id) {
+      $(id).addEventListener('focus', function () { lastTextField = $(id); });
+    });
+    $('notesList').addEventListener('focusin', function (e) {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) lastTextField = e.target;
+    });
+
+    $('randomWishBtn').addEventListener('click', function () { randomWish('en'); });
+    $('randomWishBnBtn').addEventListener('click', function () { randomWish('bn'); });
+    $('privacyToggle').addEventListener('change', function (e) { setPrivacyMode(e.target.checked); });
+    ['resetBtn', 'resetBtnTop', 'resetBtnFooter'].forEach(function (id) {
+      var b = $(id);
+      if (b) b.addEventListener('click', openReset);
+    });
+    $('resetCancelBtn').addEventListener('click', closeReset);
+    $('resetConfirmBtn').addEventListener('click', resetEverything);
+    $('resetModal').addEventListener('click', function (e) { if (e.target === this) closeReset(); });
 
     $('downloadBtn').addEventListener('click', download);
     $('shareBtn').addEventListener('click', share);
     $('copyBtn').addEventListener('click', copyMessage);
-    $('clearDraftBtn').addEventListener('click', clearAll);
+
+    /* wizard navigation + sticky mobile actions */
+    document.querySelectorAll('.wizard-step').forEach(function (btn) {
+      btn.addEventListener('click', function () { goToStep(Number(btn.getAttribute('data-goto-step')), true); });
+    });
+    var wBack = $('wizardBack'), wNext = $('wizardNext');
+    if (wBack) wBack.addEventListener('click', function () { goToStep(currentStep - 1, true); });
+    if (wNext) wNext.addEventListener('click', function () { goToStep(currentStep + 1, true); });
+    var mPrev = $('mobilePreviewBtn'), mDown = $('mobileDownloadBtn');
+    if (mPrev) mPrev.addEventListener('click', function () { openOverlay(null); });
+    if (mDown) mDown.addEventListener('click', download);
+    var wzPrev = $('wizardPreviewBtn'), wzDown = $('wizardDownloadBtn'), wzShare = $('wizardShareBtn');
+    if (wzPrev) wzPrev.addEventListener('click', function () { openOverlay(null); });
+    if (wzDown) wzDown.addEventListener('click', download);
+    if (wzShare) wzShare.addEventListener('click', share);
+    /* choosing from landing chips/gallery starts at step 1 */
+    ['occasionChips', 'galleryGrid'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.addEventListener('click', function () { goToStep(1, false); });
+    });
     var removeAllBtn = $('removeAllPhotosBtn');
     if (removeAllBtn) removeAllBtn.addEventListener('click', removeAllPhotos);
   }
@@ -1062,8 +1333,10 @@
     buildPresets();
     buildNotes();
     buildThumbs();
+    buildStickers();
     syncForm();
     wire();
+    goToStep(1, false);
     renderPreview();
 
     var s = storage();
@@ -1085,11 +1358,11 @@
         restored = restored || images.length > 0;
       }
       if (restored) {
-        buildNotes(); buildThumbs(); syncForm(); renderPreview();
+        buildNotes(); buildThumbs(); syncForm(); renderPreview(); refreshEmptyHints();
         $('draftStatus').textContent = images.length
           ? '💾 Draft restored (including ' + images.length + ' photo' + (images.length === 1 ? '' : 's') +
-            ' saved on this device) — tap Clear draft to start fresh.'
-          : '💾 Draft restored from this device — tap Clear draft to start fresh.';
+            ' saved on this device) — tap Reset everything to start fresh.'
+          : '💾 Draft restored from this device — tap Reset everything to start fresh.';
       } else {
         $('draftStatus').textContent = 'Your draft autosaves on this device as you type.';
       }
