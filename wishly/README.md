@@ -13,8 +13,20 @@ Made by **BenCraft-IO**.
 - Write a headline and message, add little note cards, photos, and a
   hidden surprise message behind a 🎁 button.
 - Choose floating hearts, petals, or stars, an envelope opening intro,
-  and gentle generated ambient music (starts only when the visitor taps —
-  never autoplays).
+  and **generated background music that sounds different for every
+  category, theme and occasion** — warm piano pads for Love, a bright
+  music box for Birthday, romantic strings for Anniversary, gentle
+  hijaz-flavoured plucks for Eid, calm lo-fi chords for Work, a slow
+  lullaby for Good Night, koto-like plucks for Sakura, a deep synth
+  drone for Cosmic, a vinyl waltz for Vintage Letter, harp arpeggios
+  for Elegant Floral, and more (15 category moods + 6 theme moods +
+  8 occasion moods; a card blends its theme's instrument with its
+  occasion's harmony, or pick theme-only / occasion-only). Preview
+  category music in the wish generator and card music in the creator,
+  with a volume slider. Music is synthesized live with WebAudio — no
+  audio files, nothing stored — and only starts when the visitor taps
+  play (never autoplays). Exported greetings embed the music engine
+  and that card's mood, with play/pause + volume controls.
 - Export downloads one standalone `.html` file: all CSS, JS, and photos
   are embedded inside it. Send it on WhatsApp, Telegram, email — it just
   opens in any browser. It makes **zero network requests**.
@@ -77,6 +89,8 @@ wishly/
 ├── js/
 │   ├── app.js        # editor UI logic
 │   ├── themes.js     # WishlyThemes — 6 themes + 8 occasions
+│   ├── wishes.js     # WishlyWishes — 15-category random wish bank (EN + বাংলা)
+│   ├── music.js      # WishlyMusic — generated WebAudio moods per category/theme/occasion
 │   ├── storage.js    # WishlyStorage — draft + photo persistence
 │   └── export.js     # WishlyExport — standalone HTML generator
 └── assets/           # SVG placeholders / artwork
@@ -102,6 +116,15 @@ await WishlyStorage.getImages()                   // -> [{id, dataUrl}]
 await WishlyStorage.deleteImage(id)
 await WishlyStorage.clearImages()
 
+// music.js
+WishlyMusic.getCategoryMood('love')              // mood config for a wish category
+WishlyMusic.getThemeMood('sakura')               // mood config for a theme
+WishlyMusic.getOccasionMood('eid')               // mood config for an occasion
+WishlyMusic.resolveCardMood('sakura', 'eid')     // blended card mood ('auto'|'theme'|'occasion')
+WishlyMusic.player.toggle(mood, {source:'card', volume:0.7})  // shared player, user-tap only
+WishlyMusic.player.setVolume(0.5)
+WishlyMusic.standaloneScript(mood, 0.7)          // embeddable engine+mood for exports
+
 // export.js
 WishlyExport.buildStandaloneHTML(state, images)   // -> complete standalone HTML string
 WishlyExport.downloadHTML(state, images, 'for-you.html')
@@ -117,7 +140,7 @@ Export state shape:
   notes: [{ title: 'One thing', text: '...' }],
   colors: { accent: '#e75480', bg: '#fff0f5' },   // optional overrides
   animations: { hearts: true, petals: false, stars: false, envelope: true },
-  music: true,
+  music: true, musicVolume: 0.7, musicMode: 'auto', // 'auto' | 'theme' | 'occasion'
   secret: 'A hidden message behind the surprise button'
 }
 ```

@@ -76,8 +76,17 @@
      Returns a promise that resolves once the photo store is cleared. */
   function clearDraft() {
     memoryDraft = null;
-    var s = ls();
-    if (s) { try { s.removeItem(DRAFT_KEY); } catch (e) {} }
+    [global.localStorage, global.sessionStorage].forEach(function (store) {
+      if (!store) return;
+      try {
+        var keys = [];
+        for (var i = 0; i < store.length; i++) {
+          var k = store.key(i);
+          if (k && k.indexOf('wishly') === 0) keys.push(k);
+        }
+        keys.forEach(function (k) { store.removeItem(k); });
+      } catch (e) { /* storage unavailable */ }
+    });
     return clearImages();
   }
 
@@ -146,7 +155,7 @@
           var req = global.indexedDB.deleteDatabase(DB_NAME);
           req.onsuccess = function () { done(true); };
           req.onerror = function () { done(false); };
-          req.onblocked = function () { done(false); };
+          req.onblocked = function () { /* another tab holds it; wait for success/timeout */ };
           setTimeout(function () { done(false); }, 3000);
         } catch (e) { done(false); }
       });
@@ -246,9 +255,11 @@
     if (sessionOnly) return Promise.resolve(sorted(Array.from(memoryImages.values())));
     return tx('readonly', function (store) { return store.getAll(); })
       .then(function (records) {
-        if (Array.isArray(records) && records.length) return sorted(records);
-        // Empty DB but memory may hold fallback saves from this session.
-        return sorted(Array.from(memoryImages.values()));
+        // Merge: memory may hold newer fallback saves whose IDB put failed.
+        var byId = {};
+        (Array.isArray(records) ? records : []).forEach(function (r) { if (r && r.id != null) byId[r.id] = r; });
+        memoryImages.forEach(function (r, id) { byId[id] = r; });
+        return sorted(Object.keys(byId).map(function (k) { return byId[k]; }));
       })
       .catch(function () { return sorted(Array.from(memoryImages.values())); });
   }

@@ -1,5 +1,5 @@
 /* Wishly by BenCraft-IO — creator app.
-   Uses window.WishlyThemes / WishlyStorage / WishlyExport when present,
+   Uses window.WishlyThemes / WishlyStorage / WishlyExport / WishlyMusic when present,
    with built-in fallbacks so the page never breaks if a module is missing. */
 (function () {
   'use strict';
@@ -134,12 +134,16 @@
       colors: { accent: theme.colors.accent, bg: theme.colors.bg },
       animations: { hearts: true, petals: false, stars: true, envelope: true },
       music: false,
+      musicVolume: 0.7,
+      musicMode: 'auto',
       secret: ''
     };
   }
   var state = defaultState();
   var images = []; // [{id, dataUrl, name}]
   var previewOpened = false;
+  var previewSecretOpen = false;
+  var overlaySecretOpen = false;
   var overlayOpened = false;
   var overlayThemeOverride = null;
   var lastFocus = null;
@@ -154,23 +158,38 @@
   function mergeState(saved) {
     if (!saved || typeof saved !== 'object') return;
     var d = defaultState();
+    var cap = function (v, fallback, max) {
+      return typeof v === 'string' ? v.slice(0, max) : fallback;
+    };
+    var hex = function (v, fallback) {
+      return (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v.trim())) ? v.trim() : fallback;
+    };
+    var anim = (saved.animations && typeof saved.animations === 'object') ? saved.animations : {};
     state = {
-      occasion: saved.occasion || d.occasion,
-      themeId: saved.themeId || d.themeId,
-      recipient: typeof saved.recipient === 'string' ? saved.recipient : '',
-      sender: typeof saved.sender === 'string' ? saved.sender : '',
-      headline: typeof saved.headline === 'string' ? saved.headline : d.headline,
-      message: typeof saved.message === 'string' ? saved.message : d.message,
-      notes: Array.isArray(saved.notes) ? saved.notes.filter(Boolean).map(function (n) {
-        return { title: String(n.title || ''), text: String(n.text || '') };
+      occasion: OCCASIONS.some(function (o) { return o.id === saved.occasion; }) ? saved.occasion : d.occasion,
+      themeId: THEMES.some(function (t) { return t.id === saved.themeId; }) ? saved.themeId : d.themeId,
+      recipient: cap(saved.recipient, '', 60),
+      sender: cap(saved.sender, '', 60),
+      headline: cap(saved.headline, d.headline, 90),
+      message: cap(saved.message, d.message, 1200),
+      notes: Array.isArray(saved.notes) ? saved.notes.filter(Boolean).slice(0, 12).map(function (n) {
+        return { title: String(n.title || '').slice(0, 60), text: String(n.text || '').slice(0, 400) };
       }) : d.notes,
       colors: {
-        accent: (saved.colors && saved.colors.accent) || d.colors.accent,
-        bg: (saved.colors && saved.colors.bg) || d.colors.bg
+        accent: hex(saved.colors && saved.colors.accent, d.colors.accent),
+        bg: hex(saved.colors && saved.colors.bg, d.colors.bg)
       },
-      animations: Object.assign({}, d.animations, saved.animations || {}),
+      animations: {
+        hearts: anim.hearts == null ? d.animations.hearts : !!anim.hearts,
+        petals: anim.petals == null ? d.animations.petals : !!anim.petals,
+        stars: anim.stars == null ? d.animations.stars : !!anim.stars,
+        envelope: anim.envelope == null ? d.animations.envelope : !!anim.envelope
+      },
       music: !!saved.music,
-      secret: typeof saved.secret === 'string' ? saved.secret : ''
+      musicVolume: (typeof saved.musicVolume === 'number' && isFinite(saved.musicVolume))
+        ? Math.min(1, Math.max(0, saved.musicVolume)) : d.musicVolume,
+      musicMode: ['auto', 'theme', 'occasion'].indexOf(saved.musicMode) >= 0 ? saved.musicMode : 'auto',
+      secret: typeof saved.secret === 'string' ? saved.secret.slice(0, 200) : ''
     };
   }
 
@@ -226,30 +245,101 @@
     }
   })();
 
-  /* ---------- greeting renderer (mirrors export) ---------- */
-  var audioCtx = null, musicTimer = null;
-  function playChime(btn) {
-    if (musicTimer) { clearInterval(musicTimer); musicTimer = null; btn.classList.remove('playing'); btn.textContent = '🎵'; return; }
-    try {
-      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      var notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 659.25];
-      var i = 0;
-      var ring = function () {
-        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
-        o.type = 'sine'; o.frequency.value = notes[i % notes.length]; i++;
-        g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.12, audioCtx.currentTime + 0.04);
-        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 1.1);
-        o.connect(g); g.connect(audioCtx.destination);
-        o.start(); o.stop(audioCtx.currentTime + 1.15);
-      };
-      ring();
-      musicTimer = setInterval(ring, 620);
-      btn.classList.add('playing'); btn.textContent = '♪';
-    } catch (e) { toast('Music is not available in this browser.'); }
+  /* ---------- generated background music (js/music.js) ----------
+     One shared player: generator category music and card theme/occasion
+     music never overlap. Nothing autoplays; audio is generated live and
+     never stored (privacy/reset only affect the volume/mode settings,
+     which live in the draft like every other setting). */
+  var musicPlayer = (window.WishlyMusic && window.WishlyMusic.player) || null;
+  var cardMusicThemeId = null; // theme whose card mood is playing (overlay-safe)
+
+  function categoryMood() {
+    return window.WishlyMusic ? window.WishlyMusic.getCategoryMood(wishCategory) : null;
+  }
+  function cardMood(themeOverride) {
+    return window.WishlyMusic
+      ? window.WishlyMusic.resolveCardMood(themeOverride || state.themeId, state.occasion, state.musicMode)
+      : null;
+  }
+  function isMusicPlaying(source, moodId) {
+    return !!(musicPlayer && musicPlayer.isPlaying() &&
+      musicPlayer.currentSource() === source &&
+      (!moodId || (musicPlayer.currentMood() && musicPlayer.currentMood().id === moodId)));
+  }
+  function paintGreetingMusicBtn(btn, mood) {
+    var playing = isMusicPlaying('card', mood && mood.id);
+    btn.classList.toggle('playing', playing);
+    btn.textContent = playing ? '⏸️' : '🎵';
+    btn.setAttribute('aria-pressed', String(playing));
+    btn.setAttribute('aria-label', (playing ? 'Pause' : 'Play') + ' card music' +
+      (mood ? ' — ' + mood.label : ''));
+    btn.title = mood ? mood.label + ' — ' + mood.description : 'Card music';
+  }
+  function syncMusicUI() {
+    var catMood = categoryMood();
+    var cMood = cardMood();
+    var wishBtn = $('wishMusicBtn');
+    if (wishBtn && catMood) {
+      var wishPlaying = isMusicPlaying('generator', catMood.id);
+      var meta = wishCategoryMeta(wishCategory);
+      wishBtn.textContent = wishPlaying
+        ? '⏸ Pause ' + meta.label + ' music'
+        : '▶ Play ' + meta.label + ' music';
+      wishBtn.setAttribute('aria-pressed', String(wishPlaying));
+      var wishMoodEl = $('wishMusicMood');
+      if (wishMoodEl) wishMoodEl.textContent = '🎼 ' + catMood.label + ' — ' + catMood.description;
+    }
+    var cardBtn = $('cardMusicBtn');
+    if (cardBtn && cMood) {
+      var cardPlaying = isMusicPlaying('card');
+      cardBtn.textContent = cardPlaying ? '⏸ Pause card music' : '▶ Preview card music';
+      cardBtn.setAttribute('aria-pressed', String(cardPlaying));
+      var cardMoodEl = $('cardMusicMood');
+      if (cardMoodEl) cardMoodEl.textContent = '🎼 ' + cMood.label + ' — ' + cMood.description;
+    }
+    var modeSel = $('musicModeSelect');
+    if (modeSel && modeSel.value !== state.musicMode) modeSel.value = state.musicMode;
+    ['wishMusicVolume', 'cardMusicVolume'].forEach(function (id) {
+      var slider = $(id);
+      if (slider && document.activeElement !== slider) {
+        slider.value = String(Math.round(state.musicVolume * 100));
+      }
+    });
+    document.querySelectorAll('.g-music').forEach(function (btn) {
+      paintGreetingMusicBtn(btn, { id: btn.dataset.moodId, label: btn.dataset.moodLabel,
+        description: btn.dataset.moodDescription });
+    });
+  }
+  function toggleMusic(source, mood, themeId) {
+    if (!musicPlayer || !mood) { toast('🎵 Music is unavailable right now.'); return; }
+    if (musicPlayer.supported && !musicPlayer.supported()) {
+      toast('🎵 Music is not available in this browser.');
+      return;
+    }
+    if (source === 'card') cardMusicThemeId = themeId || state.themeId;
+    musicPlayer.toggle(mood, { source: source, volume: state.musicVolume });
+    syncMusicUI();
+  }
+  function setMusicVolume(v) {
+    var n = Number(v);
+    state.musicVolume = isFinite(n) ? Math.min(1, Math.max(0, n)) : 0.7;
+    if (musicPlayer) musicPlayer.setVolume(state.musicVolume);
+    syncMusicUI();
+    scheduleSave(); // a setting like any other; gated by privacy mode
+  }
+  /* Theme/occasion/mode changed while card music plays: follow along. */
+  function refreshPlayingCardMood() {
+    if (!isMusicPlaying('card')) return;
+    var desired = cardMood(cardMusicThemeId);
+    if (desired && musicPlayer.currentMood() && musicPlayer.currentMood().id !== desired.id) {
+      musicPlayer.play(desired, { source: 'card', volume: state.musicVolume });
+    }
+  }
+  if (musicPlayer && musicPlayer.onStateChange) {
+    musicPlayer.onStateChange(function () { syncMusicUI(); });
   }
 
+  /* ---------- greeting renderer (mirrors export) ---------- */
   function makeParticles(anim) {
     var wrap = el('div', 'g-particles');
     wrap.setAttribute('aria-hidden', 'true');
@@ -320,10 +410,16 @@
     g.appendChild(makeParticles(state.animations));
 
     if (state.music) {
+      var mood = cardMood(theme.id);
       var musicBtn = el('button', 'g-music', '🎵');
       musicBtn.type = 'button';
-      musicBtn.setAttribute('aria-label', 'Play or stop gentle music chime');
-      musicBtn.addEventListener('click', function () { playChime(musicBtn); });
+      if (mood) {
+        musicBtn.dataset.moodId = mood.id;
+        musicBtn.dataset.moodLabel = mood.label;
+        musicBtn.dataset.moodDescription = mood.description;
+      }
+      paintGreetingMusicBtn(musicBtn, mood);
+      musicBtn.addEventListener('click', function () { toggleMusic('card', mood, theme.id); });
       g.appendChild(musicBtn);
     }
 
@@ -345,14 +441,14 @@
       g.appendChild(imgWrap);
     }
 
-    var notes = state.notes.filter(function (n) { return n.title.trim() || n.text.trim(); });
+    var notes = state.notes.filter(function (n) { return n && ((n.title || '').trim() || (n.text || '').trim()); });
     if (notes.length) {
       var notesWrap = el('div', 'g-notes');
       notes.forEach(function (n) {
         var card = el('article', 'g-note');
         if (dark) { card.style.background = 'rgba(255,255,255,.1)'; card.style.color = '#f5eefc'; }
-        if (n.title.trim()) card.appendChild(el('h4', null, n.title.trim()));
-        if (n.text.trim()) card.appendChild(el('p', null, n.text.trim()));
+        if ((n.title || '').trim()) card.appendChild(el('h4', null, n.title.trim()));
+        if ((n.text || '').trim()) card.appendChild(el('p', null, n.text.trim()));
         notesWrap.appendChild(card);
       });
       g.appendChild(notesWrap);
@@ -362,10 +458,15 @@
     var surpriseBtn = el('button', 'btn btn-primary', '🎁 A surprise for you');
     surpriseBtn.type = 'button';
     var secretBox = el('div', 'g-secret');
-    secretBox.hidden = true;
+    secretBox.hidden = !opts.secretOpened;
+    if (opts.secretOpened) {
+      secretBox.textContent = state.secret.trim() || '♡ You are loved more than you know. ♡';
+      surpriseBtn.textContent = '💗 With all my heart';
+    }
     if (dark) { secretBox.style.background = 'rgba(255,255,255,.12)'; secretBox.style.color = '#f5eefc'; }
     surpriseBtn.addEventListener('click', function () {
       burst(g);
+      if (opts.onSecret) opts.onSecret();
       secretBox.textContent = state.secret.trim() || '♡ You are loved more than you know. ♡';
       secretBox.hidden = false;
       surpriseBtn.textContent = '💗 With all my heart';
@@ -410,14 +511,18 @@
   function renderPreview() {
     renderGreeting($('phoneScreen'), {
       opened: previewOpened,
-      onOpen: function () { previewOpened = true; }
+      secretOpened: previewSecretOpen,
+      onOpen: function () { previewOpened = true; },
+      onSecret: function () { previewSecretOpen = true; }
     });
   }
   function renderOverlay() {
     renderGreeting($('overlayStage'), {
       opened: overlayOpened,
+      secretOpened: overlaySecretOpen,
       themeOverride: overlayThemeOverride,
-      onOpen: function () { overlayOpened = true; }
+      onOpen: function () { overlayOpened = true; },
+      onSecret: function () { overlaySecretOpen = true; }
     });
   }
 
@@ -598,6 +703,7 @@
       del.type = 'button';
       del.setAttribute('aria-label', 'Remove note ' + (idx + 1));
       del.addEventListener('click', function () {
+        if (idx < 0 || idx >= state.notes.length) return;
         state.notes.splice(idx, 1);
         buildNotes(); update();
       });
@@ -631,7 +737,7 @@
   }
   function moveNote(idx, dir) {
     var j = idx + dir;
-    if (j < 0 || j >= state.notes.length) return;
+    if (idx < 0 || idx >= state.notes.length || j < 0 || j >= state.notes.length) return;
     var tmp = state.notes[idx];
     state.notes[idx] = state.notes[j];
     state.notes[j] = tmp;
@@ -681,6 +787,8 @@
     $('animStars').checked = !!state.animations.stars;
     $('animEnvelope').checked = !!state.animations.envelope;
     $('musicToggle').checked = !!state.music;
+    if ($('musicModeSelect')) $('musicModeSelect').value = state.musicMode;
+    syncMusicUI();
     updateCharCount();
     syncChips(); syncThemeGrid(); syncPresets();
   }
@@ -707,6 +815,9 @@
   function selectTheme(id) {
     var theme = getTheme(id);
     state.themeId = theme.id;
+    /* Card music follows the newly chosen theme (overlay previews keep
+       their own theme until tapped, since selecting happens behind it). */
+    if (isMusicPlaying('card')) cardMusicThemeId = theme.id;
     state.colors = { accent: theme.colors.accent, bg: theme.colors.bg };
     $('accentColor').value = state.colors.accent;
     $('bgColor').value = state.colors.bg;
@@ -747,6 +858,8 @@
     refreshEmptyHints();
     renderPreview();
     if (!$('previewOverlay').hidden) renderOverlay();
+    refreshPlayingCardMood();
+    syncMusicUI();
     scheduleSave();
   }
 
@@ -777,9 +890,9 @@
 
   function normalizeImage(raw, idx) {
     if (!raw) return null;
-    if (typeof raw === 'string') return { id: 'img-' + idx, dataUrl: raw, name: '' };
+    if (typeof raw === 'string') raw = { dataUrl: raw };
     var dataUrl = raw.dataUrl || raw.dataURL || raw.src || raw.url || '';
-    if (!dataUrl) return null;
+    if (!/^data:image\//i.test(dataUrl)) return null; // embedded only, never remote
     return { id: raw.id != null ? raw.id : 'img-' + idx, dataUrl: dataUrl, name: raw.name || '' };
   }
 
@@ -803,19 +916,25 @@
     if (room <= 0) { toast('You already have ' + MAX_IMAGES + ' photos — remove one to add another.'); return; }
     if (files.length > room) { toast('Only the first ' + room + ' photo(s) were added (max ' + MAX_IMAGES + ').'); files = files.slice(0, room); }
     var chain = Promise.resolve();
+    var added = 0;
     files.forEach(function (file) {
       chain = chain.then(function () {
         return resizeImage(file).then(function (dataUrl) {
-          var img = { id: 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), dataUrl: dataUrl, name: file.name.replace(/\.[^.]+$/, '') };
+          var img = { id: 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), dataUrl: dataUrl, name: String(file.name || 'photo').replace(/\.[^.]+$/, '') };
           images.push(img);
+          added++;
           return persistImage(img);
         }).catch(function () { toast('One photo could not be read and was skipped.'); });
       });
     });
-    chain.then(function () { buildThumbs(); update(); toast('🌷 Photo(s) added to your wish.'); });
+    chain.then(function () {
+      buildThumbs(); update();
+      if (added) toast('🌷 ' + added + ' photo' + (added === 1 ? '' : 's') + ' added to your wish.');
+    });
   }
 
   function removeImage(idx) {
+    if (idx < 0 || idx >= images.length) return;
     var img = images[idx];
     images.splice(idx, 1);
     var s = storage();
@@ -848,6 +967,7 @@
     lastFocus = document.activeElement;
     overlayThemeOverride = themeOverride || null;
     overlayOpened = false;
+    overlaySecretOpen = false;
     var theme = getTheme(overlayThemeOverride || state.themeId);
     $('overlayTitle').textContent = theme.emoji + ' ' + theme.name + (theme.premium ? ' · Premium preview' : ' preview');
     $('previewOverlay').hidden = false;
@@ -922,6 +1042,11 @@
   function selectWishCategory(id) {
     wishCategory = id;
     syncWishGenerator();
+    if (isMusicPlaying('generator')) {
+      var mood = categoryMood();
+      if (mood) musicPlayer.play(mood, { source: 'generator', volume: state.musicVolume });
+    }
+    syncMusicUI();
   }
   function setWishLang(lang) {
     wishLang = (lang === 'bn' || lang === 'both') ? lang : 'en';
@@ -1005,7 +1130,7 @@
         favouriteWishes = parsed.filter(function (f) {
           return f && typeof f.text === 'string' && f.text.trim();
         }).map(function (f) {
-          return { category: String(f.category || 'love'), lang: String(f.lang || 'en'), text: f.text };
+          return { category: String(f.category || 'love'), lang: String(f.lang || 'en'), text: f.text.slice(0, 1200) };
         }).slice(0, 50);
       }
     } catch (e) { favouriteWishes = []; }
@@ -1111,9 +1236,9 @@
       .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'wish';
     return 'wishly-' + base + '.html';
   }
-  function guardExport() {
+  function guardExport(quiet) {
     if (getTheme(state.themeId).premium) {
-      toast('👑 Premium themes can\'t be exported yet — pick a free theme to download.');
+      if (!quiet) toast('👑 Premium themes can\'t be exported yet — pick a free theme to download.');
       return false;
     }
     return true;
@@ -1148,7 +1273,7 @@
     var title = state.headline.trim() || 'A wish for you';
     var ex = exporter();
     var tryFileShare = function () {
-      if (!guardExport() || !ex || typeof ex.buildStandaloneHTML !== 'function' ||
+      if (!guardExport(true) || !ex || typeof ex.buildStandaloneHTML !== 'function' ||
           !navigator.share || !navigator.canShare || typeof File === 'undefined') return Promise.resolve(false);
       try {
         return Promise.resolve(ex.buildStandaloneHTML(JSON.parse(JSON.stringify(state)), exportImages()))
@@ -1186,8 +1311,10 @@
     ta.style.position = 'fixed'; ta.style.opacity = '0';
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand('copy'); done(); }
-    catch (e) { toast('Copy didn\'t work here — select the message text manually.'); }
+    var copied = false;
+    try { copied = document.execCommand('copy'); } catch (e) { copied = false; }
+    if (copied) done();
+    else toast('Copy didn\'t work here — select the message text manually.');
     ta.remove();
   }
 
@@ -1226,6 +1353,11 @@
   }
   function resetEverything() {
     closeReset();
+    if (!$('previewOverlay').hidden) closeOverlay();
+    if (!$('premiumModal').hidden) closePremium();
+    document.body.style.overflow = '';
+    previewSecretOpen = false;
+    overlaySecretOpen = false;
     hideSavedDraftBanner();
     clearTimeout(saveTimer); // a pending autosave must not resurrect the draft
     state = defaultState();
@@ -1238,7 +1370,8 @@
     try { window.localStorage.removeItem(FAV_WISH_KEY); } catch (e) { /* noop */ }
     renderCurrentWish();
     renderFavouriteWishes();
-    if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+    if (musicPlayer) musicPlayer.pause();
+    cardMusicThemeId = null;
     var s = storage();
     var job;
     if (s && typeof s.resetAll === 'function') job = safeCall(s.resetAll.bind(s));
@@ -1390,7 +1523,30 @@
     bindAnim('animPetals', 'petals');
     bindAnim('animStars', 'stars');
     bindAnim('animEnvelope', 'envelope');
-    $('musicToggle').addEventListener('change', function (e) { state.music = e.target.checked; update(); });
+    $('musicToggle').addEventListener('change', function (e) {
+      state.music = e.target.checked;
+      if (!state.music && isMusicPlaying('card')) musicPlayer.pause();
+      update();
+    });
+    var musicModeSel = $('musicModeSelect');
+    if (musicModeSel) musicModeSel.addEventListener('change', function (e) {
+      state.musicMode = e.target.value;
+      update();
+    });
+    var cardMusicBtn = $('cardMusicBtn');
+    if (cardMusicBtn) cardMusicBtn.addEventListener('click', function () {
+      toggleMusic('card', cardMood(), state.themeId);
+    });
+    var wishMusicBtn = $('wishMusicBtn');
+    if (wishMusicBtn) wishMusicBtn.addEventListener('click', function () {
+      toggleMusic('generator', categoryMood());
+    });
+    ['wishMusicVolume', 'cardMusicVolume'].forEach(function (id) {
+      var slider = $(id);
+      if (slider) slider.addEventListener('input', function (e) {
+        setMusicVolume(Number(e.target.value) / 100);
+      });
+    });
 
     $('fullscreenBtn').addEventListener('click', function () { openOverlay(null); });
     $('replayBtn').addEventListener('click', function () {
@@ -1499,7 +1655,9 @@
     buildStickers();
     loadFavouriteWishes();
     buildWishGenerator();
+    if (musicPlayer) musicPlayer.setVolume(state.musicVolume, true);
     syncForm();
+    syncMusicUI();
     wire();
     goToStep(1, false);
     renderPreview();
@@ -1524,7 +1682,9 @@
         restored = restored || images.length > 0;
       }
       if (restored) {
-        buildNotes(); buildThumbs(); syncForm(); renderPreview(); refreshEmptyHints();
+        buildNotes(); buildThumbs();
+        if (musicPlayer) musicPlayer.setVolume(state.musicVolume, true);
+        syncForm(); renderPreview(); refreshEmptyHints(); syncMusicUI();
         showSavedDraftBanner(images.length);
         $('draftStatus').textContent = images.length
           ? '💾 Draft restored (including ' + images.length + ' photo' + (images.length === 1 ? '' : 's') +

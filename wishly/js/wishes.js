@@ -266,7 +266,7 @@
     var cat = getCategory(categoryId);
     var bank = WISH_BANK[cat.id];
     function draw(list) {
-      var idx = Math.floor(rand() * list.length);
+      var idx = Math.min(list.length - 1, Math.max(0, Math.floor(rand() * list.length)));
       return { idx: idx, text: list[idx] };
     }
     if (lang === 'both') {

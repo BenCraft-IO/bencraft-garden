@@ -3,7 +3,8 @@
    inline CSS/JS only, images as data URLs, no external references at all.
    State: {occasion, themeId, recipient, sender, headline, message,
            notes:[{title,text}], colors:{accent,bg},
-           animations:{hearts,petals,stars,envelope}, music:boolean, secret}
+           animations:{hearts,petals,stars,envelope}, music:boolean,
+           musicVolume:0..1, musicMode:'auto'|'theme'|'occasion', secret}
    Images: [{id,dataUrl}] | [dataUrl] | {id:dataUrl} */
 (function (global) {
   'use strict';
@@ -103,14 +104,27 @@
     var occasion = resolveOccasion(state);
     var tc = theme.colors || FALLBACK_THEME.colors;
     var overrides = state.colors || {};
+    var bg = safeColor(overrides.bg, tc.bg);
+    /* A custom background replaces the whole gradient (not half of it),
+       and a dark custom background gets light text, like the preview. */
+    var lum = null;
+    var hexMatch = /^#([0-9a-f]{6})$/i.exec(bg);
+    if (hexMatch) {
+      var n = parseInt(hexMatch[1], 16);
+      lum = 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255);
+    }
+    var darkBg = lum !== null && lum < 110;
+    var themeDark = tc.bg && /^#([0-9a-f]{6})$/i.test(tc.bg) &&
+      (function () { var m = parseInt(tc.bg.slice(1), 16);
+        return 0.2126 * ((m >> 16) & 255) + 0.7152 * ((m >> 8) & 255) + 0.0722 * (m & 255) < 110; })();
     var colors = {
-      bg: safeColor(overrides.bg, tc.bg),
-      bg2: safeColor(tc.bg2, tc.bg),
+      bg: bg,
+      bg2: overrides.bg ? bg : safeColor(tc.bg2, tc.bg),
       accent: safeColor(overrides.accent, tc.accent),
       accent2: safeColor(tc.accent2, tc.accent),
-      text: safeColor(tc.text, '#333333'),
-      muted: safeColor(tc.muted, '#777777'),
-      card: safeColor(tc.card, '#ffffff')
+      text: darkBg && !themeDark ? '#f5eefc' : safeColor(tc.text, '#333333'),
+      muted: darkBg && !themeDark ? '#cbb8e8' : safeColor(tc.muted, '#777777'),
+      card: darkBg && !themeDark ? 'rgba(255,255,255,.12)' : safeColor(tc.card, '#ffffff')
     };
     var fonts = {
       heading: safeFont(theme.font && theme.font.heading, FALLBACK_THEME.font.heading),
@@ -159,8 +173,27 @@
         '<div id="secret" class="secret" hidden><p>' + richText(secret) + '</p></div></div>'
       : '';
 
+    var musicVolume = (typeof state.musicVolume === 'number' && isFinite(state.musicVolume))
+      ? Math.min(1, Math.max(0, state.musicVolume)) : 0.7;
+    var musicMode = ['auto', 'theme', 'occasion'].indexOf(state.musicMode) >= 0
+      ? state.musicMode : 'auto';
+    var musicMood = null;
+    if (state.music && global.WishlyMusic &&
+        typeof global.WishlyMusic.resolveCardMood === 'function') {
+      musicMood = global.WishlyMusic.resolveCardMood(theme.id, state.occasion, musicMode);
+    }
     var musicHtml = state.music
-      ? '<button id="music-btn" type="button" aria-pressed="false">🎵 Play music</button>'
+      ? '<div class="music-controls">' +
+        '<button id="music-btn" type="button" aria-pressed="false">🎵 Play music</button>' +
+        '<label class="music-volume"><span aria-hidden="true">🔊</span>' +
+        '<span class="visually-hidden">Music volume</span>' +
+        '<input id="music-volume" type="range" min="0" max="100" value="' +
+        Math.round(musicVolume * 100) + '" aria-label="Music volume"></label>' +
+        (musicMood
+          ? '<p class="music-mood">🎼 ' + escapeHtml(musicMood.label) + ' — ' +
+            escapeHtml(musicMood.description) + '</p>'
+          : '') +
+        '</div>'
       : '';
 
     // Inline behaviour: envelope, particles, surprise, WebAudio ambience.
@@ -195,25 +228,30 @@
       'var show=secret.hidden;secret.hidden=!show;',
       'sBtn.setAttribute("aria-expanded",show?"true":"false");',
       'sBtn.textContent=show?"\\uD83D\\uDC9D Surprise!":"\\uD83C\\uDF81 A hidden surprise";});}',
-      'var mBtn=document.getElementById("music-btn");',
-      'if(mBtn){var ctx=null,nodes=null;',
-      'mBtn.addEventListener("click",function(){',
-      'if(nodes){nodes.forEach(function(n){try{n.stop();}catch(e){}});nodes=null;',
-      'mBtn.textContent="\\uD83C\\uDFB5 Play music";mBtn.setAttribute("aria-pressed","false");return;}',
-      'var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;',
-      'if(!ctx)ctx=new AC();if(ctx.state==="suspended")ctx.resume();',
-      'var gain=ctx.createGain();gain.gain.value=0;',
-      'gain.gain.linearRampToValueAtTime(0.06,ctx.currentTime+1.2);',
-      'gain.connect(ctx.destination);nodes=[gain];',
-      '[261.63,329.63,392.0,523.25].forEach(function(freq,i){',
-      'var o=ctx.createOscillator();o.type="sine";o.frequency.value=freq;',
-      'var lfo=ctx.createOscillator();lfo.frequency.value=0.08+i*0.03;',
-      'var lg=ctx.createGain();lg.gain.value=0.015;',
-      'lfo.connect(lg);lg.connect(gain.gain);',
-      'o.connect(gain);o.start();lfo.start();nodes.push(o,lfo);});',
-      'mBtn.textContent="\\u23F8\\uFE0F Pause music";mBtn.setAttribute("aria-pressed","true");});}',
       '})();'
     ].join('\n');
+    if (state.music) {
+      /* Embed the exact Wishly music engine + this card's mood.
+         Generated WebAudio only — no files, no network, no autoplay. */
+      if (musicMood && global.WishlyMusic &&
+          typeof global.WishlyMusic.standaloneScript === 'function') {
+        script += '\n' + global.WishlyMusic.standaloneScript(musicMood, musicVolume);
+      } else {
+        script += '\n' + [
+          '(function(){var b=document.getElementById("music-btn");if(!b)return;',
+          'var ctx=null,nodes=null;',
+          'b.addEventListener("click",function(){',
+          'if(nodes){nodes.forEach(function(n){try{n.stop();}catch(e){}});nodes=null;',
+          'b.textContent="\\uD83C\\uDFB5 Play music";b.setAttribute("aria-pressed","false");return;}',
+          'var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;',
+          'if(!ctx)ctx=new AC();if(ctx.state==="suspended")ctx.resume();',
+          'var g=ctx.createGain();g.gain.value=0.05;g.connect(ctx.destination);nodes=[];',
+          '[261.63,329.63,392,523.25].forEach(function(f){var o=ctx.createOscillator();',
+          'o.type="sine";o.frequency.value=f;o.connect(g);o.start();nodes.push(o);});',
+          'b.textContent="\\u23F8\\uFE0F Pause music";b.setAttribute("aria-pressed","true");});})();'
+        ].join('\n');
+      }
+    }
 
     var css = [
       '*{box-sizing:border-box}',
@@ -251,6 +289,12 @@
       'padding:40px 34px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.16);max-width:420px;width:100%}',
       '.envelope-emoji{font-size:72px;line-height:1}',
       '.envelope-for{font-family:' + fonts.hand + ';font-size:28px;color:' + colors.accent + ';margin:14px 0 20px}',
+      '.music-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:10px auto 4px;max-width:560px}',
+      '.music-controls button.playing{filter:brightness(1.12)}',
+      '.music-volume{display:inline-flex;align-items:center;gap:8px}',
+      '.music-volume input[type=range]{width:130px;accent-color:' + colors.accent + ';cursor:pointer}',
+      '.music-mood{flex:1 1 100%;margin:2px 0 0;color:' + colors.muted + ';font-size:14px;line-height:1.5}',
+      '.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}',
       '@media (prefers-reduced-motion: reduce){',
       '.particle{display:none}#envelope{transition:none}*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}'
     ].join('\n');

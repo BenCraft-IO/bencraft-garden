@@ -6,7 +6,7 @@
 <meta name="description" content="Wishly by BenCraft-IO — create beautiful animated greeting wishes and download them as a single HTML file.">
 <meta name="theme-color" content="#3b1155">
 <title>Wishly by BenCraft-IO — Create a wish they'll keep</title>
-<link rel="stylesheet" href="css/style.css?v=20261220c">
+<link rel="stylesheet" href="css/style.css?v=20261220d">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%8C%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -175,6 +175,15 @@
               </div>
               <button type="button" class="btn btn-primary" id="wishGenerateBtn">🎲 Generate</button>
             </div>
+            <div class="music-row" id="wishMusicRow">
+              <button type="button" class="btn btn-soft btn-sm music-play-btn" id="wishMusicBtn" aria-pressed="false">▶ Play category music</button>
+              <label class="music-volume">
+                <span aria-hidden="true">🔊</span>
+                <span class="visually-hidden">Category music volume</span>
+                <input type="range" id="wishMusicVolume" min="0" max="100" value="70" aria-label="Category music volume">
+              </label>
+              <p class="music-mood" id="wishMusicMood" role="status" aria-live="polite"></p>
+            </div>
             <div class="wish-result" id="wishResult" aria-live="polite">
               <p class="wish-result-empty">✨ Your random wish will appear here. Tap Generate!</p>
             </div>
@@ -243,7 +252,27 @@
             <label class="toggle"><input type="checkbox" id="animPetals"><span class="toggle-ui" aria-hidden="true"></span><span>🌸 Falling petals</span></label>
             <label class="toggle"><input type="checkbox" id="animStars"><span class="toggle-ui" aria-hidden="true"></span><span>✦ Twinkling stars</span></label>
             <label class="toggle"><input type="checkbox" id="animEnvelope"><span class="toggle-ui" aria-hidden="true"></span><span>💌 Envelope opening</span></label>
-            <label class="toggle"><input type="checkbox" id="musicToggle"><span class="toggle-ui" aria-hidden="true"></span><span>🎵 Gentle music chime</span></label>
+            <label class="toggle"><input type="checkbox" id="musicToggle"><span class="toggle-ui" aria-hidden="true"></span><span>🎵 Background music in card</span></label>
+          </div>
+          <div class="music-card-controls" id="cardMusicControls">
+            <label class="field">
+              <span class="field-label">🎼 Card music mood</span>
+              <select id="musicModeSelect" name="musicMode">
+                <option value="auto">Auto — theme × occasion blend</option>
+                <option value="theme">Theme mood only</option>
+                <option value="occasion">Occasion mood only</option>
+              </select>
+              <span class="field-hint">Every theme and occasion sounds different. Music is generated live — no audio files — and only starts when the visitor taps play.</span>
+            </label>
+            <div class="music-row">
+              <button type="button" class="btn btn-soft btn-sm music-play-btn" id="cardMusicBtn" aria-pressed="false">▶ Preview card music</button>
+              <label class="music-volume">
+                <span aria-hidden="true">🔊</span>
+                <span class="visually-hidden">Card music volume</span>
+                <input type="range" id="cardMusicVolume" min="0" max="100" value="70" aria-label="Card music volume">
+              </label>
+              <p class="music-mood" id="cardMusicMood" role="status" aria-live="polite"></p>
+            </div>
           </div>
         </fieldset>
 
@@ -348,10 +377,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="js/themes.js?v=20261220c" defer></script>
-<script src="js/storage.js?v=20261220c" defer></script>
-<script src="js/export.js?v=20261220c" defer></script>
-<script src="js/wishes.js?v=20261220c" defer></script>
-<script src="js/app.js?v=20261220c" defer></script>
+<script src="js/themes.js?v=20261220d" defer></script>
+<script src="js/storage.js?v=20261220d" defer></script>
+<script src="js/export.js?v=20261220d" defer></script>
+<script src="js/wishes.js?v=20261220d" defer></script>
+<script src="js/music.js?v=20261220d" defer></script>
+<script src="js/app.js?v=20261220d" defer></script>
 </body>
 </html>
