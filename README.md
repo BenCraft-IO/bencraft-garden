@@ -17,8 +17,7 @@ little bit of light.
 | ✍️ Portrait of Words | [▶ Live](https://bencraft-io.github.io/bencraft-garden/portrait-of-words.html) | [Repo](https://github.com/BenCraft-IO/bencraft-garden) |
 | ❄️ I Love You Snow | [▶ Live](https://bencraft-io.github.io/bencraft-garden/i-love-you-snow.html) | [Repo](https://github.com/BenCraft-IO/bencraft-garden) |
 | 🔭 Our Universe — Star Walk + Multiverse | [▶ Live](https://bencraft-io.github.io/bencraft-garden/universe-multiverse.html) | [Repo](https://github.com/BenCraft-IO/bencraft-garden) |
-| 💗 A Little World of Wishes | [▶ Live](https://bencraft-io.github.io/bencraft-garden/wishes/) | [Repo](https://github.com/BenCraft-IO/bencraft-garden) |
-| 💌 Wishly — Greeting Creator | [▶ Live](https://bencraft-io.github.io/bencraft-garden/wishly/) | [Repo](https://github.com/BenCraft-IO/bencraft-garden) |
+| 💌 Wishly — Greeting Creator | [▶ Live](https://bencraft-io.github.io/wishly/) | [Repo](https://github.com/BenCraft-IO/wishly) |
 
 ### 🌌 [Bryophyta Spore Universe](bryophyta-spore-universe.html)
 Thousands of glowing spores orbit a green heart of light. A sparse subset
@@ -81,38 +80,25 @@ card with a "did you know" line. Clean bottom dock: scale name/size,
 evolving pad chords, sparse pentatonic plucks, a sub drone that grows
 grander as you zoom out.
 
-### 💗 [A Little World of Wishes](wishes/)
-A dreamy, interactive wishes & notes website — a personalised digital
-greeting card combined with an emotional storytelling experience. Pastel
-pink, lavender and cream, glassmorphism, floating hearts, an animated
-envelope that opens into wishes, handwritten notes, a photo gallery,
-generated ambient music (never autoplays), and a final hidden letter.
-Plain HTML/CSS/vanilla JS, no dependencies. See
-[`wishes/README.md`](wishes/README.md).
-
-### 💌 [Wishly — Greeting Creator](wishly/)
-Make a beautiful, personal wish page — for a birthday, someone you love,
-Eid, a thank-you, or just because — and send it as **one single HTML file**
-that opens anywhere, offline, forever. No account, no server, no tracking.
-Pick an occasion and theme, add notes, photos and a hidden surprise, then
-export: all CSS, JS and photos are embedded in the file, which makes zero
-network requests. Drafts auto-save on your device. See
-[`wishly/README.md`](wishly/README.md).
+### 💌 [Wishly — Greeting Creator](https://bencraft-io.github.io/wishly/)
+A lightweight greeting website creator by BenCraft-IO, living in its own
+repo ([BenCraft-IO/wishly](https://github.com/BenCraft-IO/wishly)) and
+linked here in the garden. Pick an occasion (birthday, love, anniversary,
+Eid, congratulations…) and one of six themes, add your words, notes and
+photos with a live phone preview, generate a random wish by category in
+English or বাংলা, hear music composed for the category and card, then
+**export a standalone HTML greeting** that works offline anywhere.
+Drafts stay on your device; privacy mode and Reset everything keep it clean.
 
 ## More by BenCraft-IO
 
 | Project | Live | Repo |
 |---|---|---|
-| 🧑‍💻 Portfolio | [▶ Live](https://bencraft-io.github.io/portfolio/) | [Repo](https://github.com/BenCraft-IO/portfolio) |
-| 🎨 Creative Portfolio (client-web01) | [▶ Live](https://bencraft-io.github.io/client-web01/) | [Repo](https://github.com/BenCraft-IO/client-web01) |
-| 📚 Botany 2nd Year study repo | — | [Repo](https://github.com/BenCraft-IO/botany-2nd-year-24-25) |
-| 🚀 Galaxy Striker (Godot space shooter) | — | [Repo](https://github.com/BenCraft-IO/galaxy-striker) |
-| 🥹 RUHI-AI (local-first companion) | — | [Repo](https://github.com/BenCraft-IO/RUHI-AI) |
 | 🐙 GitHub profile | [▶ @BenCraft-IO](https://github.com/BenCraft-IO) | — |
 
 ## How to run
 
-- **Just open it:** double-click any `.html` file (or `wishes/` / `wishly/`).
+- **Just open it:** double-click any `.html` file.
   No build step, no npm — pure canvas 2D + vanilla JavaScript, system fonts.
   (Our Universe loads its NASA photos from the local `assets/` folder, so
   keep them together.)
