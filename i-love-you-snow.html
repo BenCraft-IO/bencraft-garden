@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>I Love You Snow — BenCraft-IO</title>
+<meta name="description" content="I love you, snowing gently in many languages over a dreamy night. Original creative coding by BenCraft-IO.">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden;background:#070d24}
+  body{font-family:ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Bengali",sans-serif;color:#f4f0ff}
+  #scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+  .hud{position:fixed;left:0;right:0;top:0;padding:26px 20px 0;text-align:center;pointer-events:none;
+    text-shadow:0 2px 18px rgba(0,0,20,.65)}
+  h1{font-size:clamp(28px,6.5vw,52px);letter-spacing:.04em;font-weight:800}
+  h1 .heart{color:#ff9ec4;text-shadow:0 0 22px rgba(255,120,180,.85)}
+  .sub{margin-top:6px;font-size:clamp(13px,3vw,16px);opacity:.85;font-style:italic}
+  .brand{margin-top:8px;font-size:11px;letter-spacing:.38em;text-transform:uppercase;color:#ffd7e8;opacity:.9}
+  .controls{position:fixed;left:0;right:0;bottom:26px;display:flex;justify-content:center;pointer-events:none}
+  button{pointer-events:auto;border:1px solid rgba(255,190,220,.55);color:#fff;
+    background:linear-gradient(160deg,rgba(90,40,90,.55),rgba(30,25,70,.65));
+    backdrop-filter:blur(6px);border-radius:999px;padding:13px 26px;font-size:15px;font-weight:700;
+    font-family:inherit;cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.45),0 0 20px rgba(255,140,190,.25);
+    transition:transform .15s,box-shadow .15s}
+  button:hover{transform:translateY(-2px);box-shadow:0 12px 34px rgba(0,0,0,.5),0 0 28px rgba(255,140,190,.45)}
+  button:active{transform:scale(.97)}
+  .hint{position:fixed;left:0;right:0;bottom:78px;text-align:center;font-size:12.5px;opacity:.7;pointer-events:none;
+    text-shadow:0 1px 10px rgba(0,0,20,.8)}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="I love you written in many languages, falling like snow over a moonlit night"></canvas>
+<div class="hud">
+  <h1>I love you <span class="heart">❄</span></h1>
+  <p class="sub">snowing softly, in every language I know</p>
+  <div class="brand">BenCraft-IO</div>
+</div>
+<p class="hint">move your finger — make a little wind ✨</p>
+<div class="controls"><button id="more" type="button">Let it snow more ❄</button></div>
+
+<script>
+"use strict";
+(() => {
+  const canvas = document.getElementById("scene");
+  const ctx = canvas.getContext("2d");
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const WORDS = [
+    "I love you", "আমি তোমাকে ভালোবাসি", "Je t'aime", "Te amo",
+    "愛してる", "사랑해", "Ich liebe dich", "Ti amo", "Eu te amo"
+  ];
+  const FONT = '"Segoe UI", system-ui, "Noto Sans", "Noto Sans Bengali", sans-serif';
+
+  let W = 0, H = 0, DPR = 1, groundY = 0;
+  let stars = [], trees = [], flakes = [], words = [], settled = [], sparkles = [];
+  let density = 1;               // grows with the button
+  let wind = 0, windTarget = 0;  // gentle gusts from pointer
+  let pointer = { x: -9999, y: -9999, px: -9999, active: false };
+  let last = performance.now(), t = 0;
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = arr => arr[(Math.random() * arr.length) | 0];
+
+  function buildScenery() {
+    stars = [];
+    const n = Math.min(220, (W * H) / 9000 | 0);
+    for (let i = 0; i < n; i++)
+      stars.push({ x: Math.random() * W, y: Math.random() * H * 0.72,
+                   r: rand(0.5, 1.7), tw: rand(0.4, 1.6), ph: rand(0, 6.28) });
+    trees = [];
+    for (let x = -20; x < W + 20; x += rand(46, 96)) {
+      if (Math.random() < 0.16) continue;              // little clearings
+      trees.push({ x, h: rand(52, 128) * (H < 560 ? 0.75 : 1), w: rand(15, 27) });
+    }
+  }
+
+  function makeFlake(anywhere) {
+    return {
+      x: rand(-30, W + 30), y: anywhere ? rand(-H, H) : rand(-40, -6),
+      r: rand(0.8, 3.4), vy: rand(16, 52), sway: rand(8, 30),
+      ph: rand(0, 6.28), spin: rand(-0.6, 0.6), a: rand(0.35, 0.95),
+      crystal: Math.random() < 0.05
+    };
+  }
+  function makeWord(anywhere) {
+    const big = Math.random() < 0.14;
+    return {
+      text: pick(WORDS), x: rand(30, Math.max(60, W - 30)),
+      y: anywhere ? rand(-H * 0.6, H * 0.8) : rand(-60, -14),
+      size: big ? rand(24, 36) : rand(11, 20),
+      vy: rand(13, 34), sway: rand(12, 42), ph: rand(0, 6.28),
+      rot: rand(-0.16, 0.16), vr: rand(-0.05, 0.05),
+      hue: pick([330, 345, 318, 262, 210]), a: rand(0.55, 1)
+    };
+  }
+
+  function targetCounts() {
+    const area = W * H;
+    const mobile = W < 640;
+    return {
+      flakes: Math.min(mobile ? 650 : 1400, (area / 1500) * density | 0),
+      words: Math.min(mobile ? 46 : 84, (area / 26000) * density | 0)
+    };
+  }
+  function topUp(anywhere) {
+    const want = targetCounts();
+    while (flakes.length < want.flakes) flakes.push(makeFlake(anywhere));
+    while (words.length < want.words) words.push(makeWord(anywhere));
+  }
+
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * DPR; canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    groundY = H - Math.max(56, H * 0.11);
+    buildScenery(); topUp(true);
+  }
+
+  /* ---------- scenery ---------- */
+  function drawSky() {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#060b26"); g.addColorStop(0.45, "#101a44");
+    g.addColorStop(0.78, "#2a2358"); g.addColorStop(1, "#3a2a5e");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+    for (const s of stars) {
+      const a = 0.35 + 0.65 * Math.abs(Math.sin(t * s.tw + s.ph));
+      ctx.globalAlpha = a * 0.9; ctx.fillStyle = "#eef1ff";
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // moon with halo
+    const mx = W * 0.8, my = H * 0.17, mr = Math.min(46, W * 0.09 + 18);
+    const halo = ctx.createRadialGradient(mx, my, mr * 0.4, mx, my, mr * 4.2);
+    halo.addColorStop(0, "rgba(255,244,214,0.35)");
+    halo.addColorStop(0.4, "rgba(255,230,200,0.12)");
+    halo.addColorStop(1, "rgba(255,230,200,0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(mx, my, mr * 4.2, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "#fdf6dd";
+    ctx.beginPath(); ctx.arc(mx, my, mr, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "rgba(214,198,160,0.5)";
+    for (const [dx, dy, r] of [[-0.32, -0.18, 0.16], [0.22, 0.3, 0.12], [0.38, -0.34, 0.09], [-0.08, 0.42, 0.08]]) {
+      ctx.beginPath(); ctx.arc(mx + dx * mr, my + dy * mr, r * mr, 0, 6.283); ctx.fill();
+    }
+  }
+
+  function hill(baseY, amp, color, seed) {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 14) {
+      const y = baseY + Math.sin(x * 0.004 + seed) * amp + Math.sin(x * 0.011 + seed * 2) * amp * 0.35;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  }
+
+  function drawLand() {
+    hill(groundY - H * 0.1, 26, "#1b2450", 1.7);          // far hill
+    // pine silhouettes
+    ctx.fillStyle = "#111a3d";
+    for (const tr of trees) {
+      const base = groundY - H * 0.085 + Math.sin(tr.x * 0.004 + 1.7) * 26;
+      ctx.beginPath();
+      ctx.moveTo(tr.x, base - tr.h);
+      ctx.lineTo(tr.x - tr.w, base); ctx.lineTo(tr.x + tr.w, base);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(tr.x, base - tr.h * 1.18);
+      ctx.lineTo(tr.x - tr.w * 0.66, base - tr.h * 0.42);
+      ctx.lineTo(tr.x + tr.w * 0.66, base - tr.h * 0.42);
+      ctx.closePath(); ctx.fill();
+    }
+    // tiny cabin, warm window
+    const cx = W * 0.14, cy = groundY + 6, cw = Math.min(92, W * 0.2), ch = cw * 0.62;
+    ctx.fillStyle = "#0d1433";
+    ctx.fillRect(cx, cy - ch, cw, ch);
+    ctx.beginPath();
+    ctx.moveTo(cx - cw * 0.12, cy - ch); ctx.lineTo(cx + cw / 2, cy - ch * 1.72);
+    ctx.lineTo(cx + cw * 1.12, cy - ch); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(240,246,255,0.85)"; ctx.lineWidth = 3; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx - cw * 0.12, cy - ch); ctx.lineTo(cx + cw / 2, cy - ch * 1.72);
+    ctx.lineTo(cx + cw * 1.12, cy - ch); ctx.stroke();
+    const flicker = 0.82 + 0.18 * Math.sin(t * 7.3) * Math.sin(t * 3.1);
+    const wg = ctx.createRadialGradient(cx + cw / 2, cy - ch * 0.45, 2, cx + cw / 2, cy - ch * 0.45, cw * 0.85);
+    wg.addColorStop(0, "rgba(255,196,110," + (0.5 * flicker) + ")");
+    wg.addColorStop(1, "rgba(255,196,110,0)");
+    ctx.fillStyle = wg;
+    ctx.beginPath(); ctx.arc(cx + cw / 2, cy - ch * 0.45, cw * 0.85, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "rgba(255,214,140," + flicker + ")";
+    ctx.fillRect(cx + cw * 0.36, cy - ch * 0.66, cw * 0.28, ch * 0.42);
+    ctx.strokeStyle = "#0d1433"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + cw / 2, cy - ch * 0.66); ctx.lineTo(cx + cw / 2, cy - ch * 0.24);
+    ctx.moveTo(cx + cw * 0.36, cy - ch * 0.45); ctx.lineTo(cx + cw * 0.64, cy - ch * 0.45);
+    ctx.stroke();
+
+    hill(groundY, 15, "#e8eefc", 4.2);                     // snow ground
+    const shade = ctx.createLinearGradient(0, groundY - 26, 0, H);
+    shade.addColorStop(0, "rgba(255,255,255,0)");
+    shade.addColorStop(1, "rgba(150,170,230,0.35)");
+    ctx.fillStyle = shade; ctx.fillRect(0, groundY - 26, W, H - groundY + 26);
+  }
+
+  /* ---------- snow ---------- */
+  function drawCrystal(x, y, r, rot, a) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+    ctx.globalAlpha = a; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.1; ctx.lineCap = "round";
+    for (let i = 0; i < 6; i++) {
+      ctx.rotate(Math.PI / 3);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -r);
+      ctx.moveTo(0, -r * 0.55); ctx.lineTo(-r * 0.3, -r * 0.82);
+      ctx.moveTo(0, -r * 0.55); ctx.lineTo(r * 0.3, -r * 0.82);
+      ctx.stroke();
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+
+  function step(dt) {
+    t += dt;
+    wind += (windTarget - wind) * Math.min(1, dt * 2.2);
+    windTarget *= Math.pow(0.35, dt);                      // gusts fade
+    const speed = reduced ? 0.35 : 1;
+
+    for (const f of flakes) {
+      f.y += f.vy * speed * dt;
+      f.x += (Math.sin(t * 0.9 + f.ph) * f.sway * 0.35 + wind * (0.4 + f.r * 0.22)) * dt;
+      f.ph += f.spin * dt;
+      if (f.y > groundY + rand(0, 26)) Object.assign(f, makeFlake(false));
+      if (f.x < -40) f.x = W + 30; else if (f.x > W + 40) f.x = -30;
+    }
+    for (let i = words.length - 1; i >= 0; i--) {
+      const w = words[i];
+      w.y += w.vy * speed * dt;
+      w.x += (Math.sin(t * 0.7 + w.ph) * w.sway * 0.32 + wind * 0.55) * dt;
+      w.rot += w.vr * dt;
+      if (w.x < -90) w.x = W + 70; else if (w.x > W + 90) w.x = -70;
+      if (w.y >= groundY + rand(-4, 30)) {                 // lands: rest, then melt
+        settled.push({ text: w.text, x: Math.max(50, Math.min(W - 50, w.x)),
+                       y: groundY + rand(8, Math.max(14, H - groundY - 12)),
+                       size: Math.min(w.size, 17), hue: w.hue, life: 1, rot: w.rot * 0.4 });
+        if (settled.length > 90) settled.shift();
+        words[i] = makeWord(false);
+      }
+    }
+    for (let i = settled.length - 1; i >= 0; i--) {
+      settled[i].life -= dt / 9;                           // slow melt
+      if (settled[i].life <= 0) settled.splice(i, 1);
+    }
+    for (let i = sparkles.length - 1; i >= 0; i--) {
+      const s = sparkles[i];
+      s.life -= dt * 1.4; s.x += s.vx * dt; s.y += s.vy * dt; s.vy -= 14 * dt;
+      if (s.life <= 0) sparkles.splice(i, 1);
+    }
+  }
+
+  function draw() {
+    drawSky(); drawLand();
+
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (const s of settled) {                             // words resting in snow
+      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot);
+      ctx.font = "600 " + s.size + "px " + FONT;
+      ctx.globalAlpha = Math.min(1, s.life * 1.6) * 0.75;
+      ctx.fillStyle = "hsl(" + s.hue + ",70%,62%)";
+      ctx.fillText(s.text, 0, 0); ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+
+    for (const f of flakes) {
+      if (f.crystal) drawCrystal(f.x, f.y, f.r * 3.4, f.ph, f.a);
+      else {
+        ctx.globalAlpha = f.a; ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    for (const w of words) {                               // glowing falling words
+      ctx.save(); ctx.translate(w.x, w.y); ctx.rotate(w.rot);
+      ctx.font = "700 " + w.size + "px " + FONT;
+      ctx.shadowColor = "hsla(" + w.hue + ",95%,72%,0.95)";
+      ctx.shadowBlur = 14;
+      ctx.globalAlpha = w.a;
+      ctx.fillStyle = "hsl(" + w.hue + ",92%,86%)";
+      ctx.fillText(w.text, 0, 0);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(255,255,255,0.92)";
+      ctx.fillText(w.text, 0, 0);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+
+    for (const s of sparkles) {
+      ctx.globalAlpha = Math.max(0, s.life);
+      ctx.fillStyle = s.c;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    step(dt); draw();
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- interaction ---------- */
+  function gust(x, y) {
+    if (pointer.active && pointer.px > -9000) {
+      const dx = x - pointer.px;
+      windTarget = Math.max(-260, Math.min(260, windTarget + dx * 6));
+    }
+    pointer.px = x;
+    if (!reduced) {
+      for (let i = 0; i < 3; i++)
+        sparkles.push({ x: x + rand(-14, 14), y: y + rand(-14, 14),
+          vx: rand(-26, 26) + wind * 0.3, vy: rand(-34, -6),
+          r: rand(0.9, 2.4), life: rand(0.5, 1),
+          c: pick(["#ffd7e8", "#ffffff", "#ffe9b8", "#ffc2d9"]) });
+      if (sparkles.length > 260) sparkles.splice(0, sparkles.length - 260);
+    }
+  }
+  canvas.addEventListener("pointermove", e => { pointer.active = true; gust(e.clientX, e.clientY); });
+  canvas.addEventListener("pointerdown", e => {
+    pointer.active = true; pointer.px = e.clientX;
+    windTarget += (e.clientX < W / 2 ? 130 : -130);        // tap: a soft breath of wind
+    gust(e.clientX, e.clientY);
+  });
+  canvas.addEventListener("pointerleave", () => { pointer.active = false; pointer.px = -9999; });
+  canvas.addEventListener("pointerup", () => { pointer.px = -9999; });
+
+  document.getElementById("more").addEventListener("click", () => {
+    density = density >= 3.2 ? 1 : density + 0.75;         // more… then gently reset
+    topUp(false);
+    document.getElementById("more").textContent =
+      density >= 3.2 ? "That's a blizzard of love ❄" : "Let it snow more ❄";
+  });
+
+  window.addEventListener("resize", resize);
+  resize();
+  if (reduced) { step(0.016); draw(); }                    // still scene + slow drift
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

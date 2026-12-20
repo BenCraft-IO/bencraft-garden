@@ -1,6 +1,6 @@
 # BenCraft Garden 🌿
 
-Three original single-file creative-coding pieces by **BenCraft-IO** —
+Four original single-file creative-coding pieces by **BenCraft-IO** —
 botany, code, and a little bit of light.
 
 > Original work by BenCraft-IO, inspired by creative coding.
@@ -28,12 +28,20 @@ words take back their colour and float. A built-in portrait is drawn in
 code, so it works with no photo — or tap **“Use my photo”** to load your
 own. Photos are processed **only on your device** and are never uploaded.
 
+### ❄️ [I Love You Snow](i-love-you-snow.html)
+“I love you” snowing gently in nine languages (আমি তোমাকে ভালোবাসি,
+Je t'aime, Te amo, 愛してる, 사랑해, Ich liebe dich…) among thousands of
+snowflakes over a moonlit night — pine silhouettes, snowy hills, and a
+tiny cabin with a warm window. Words land in the snow, rest a while, then
+melt away. Move your mouse or finger to stir a gentle gust with sparkles;
+**“Let it snow more”** thickens the snowfall.
+
 ## How to run
 
 - **Just open it:** double-click any `.html` file. No build step, no npm,
   no internet needed — pure canvas 2D + vanilla JavaScript, system fonts.
 - **GitHub Pages:** this folder is a ready-to-publish Pages site.
-  `index.html` is the landing page linking all three pieces. Enable Pages
+  `index.html` is the landing page linking all four pieces. Enable Pages
   on the repo (Settings → Pages → deploy from branch, root) and it goes live.
 - Works on phone and desktop; touch supported; particle counts and pixel
   ratio are capped for smooth 60 fps; `prefers-reduced-motion` is respected.
