@@ -1,4 +1,0 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='600' height='450' viewBox='0 0 600 450' role='img' aria-label='two hearts placeholder'>
-<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#ffd9e8'/><stop offset='1' stop-color='#ffe9c9'/></linearGradient></defs>
-<rect width='600' height='450' fill='url(#g)'/><path d='M220 300 C140 220 190 130 250 170 C290 130 340 220 260 300 L240 318Z' fill='#ff6b9d'/><path d='M390 320 C330 255 365 185 410 215 C445 185 485 255 425 320 L408 335Z' fill='#c084fc'/>
-<text x='300' y='428' text-anchor='middle' font-family='Georgia,serif' font-style='italic' font-size='19' fill='#ffffff' opacity='.9'>two hearts · your photo here</text></svg>
