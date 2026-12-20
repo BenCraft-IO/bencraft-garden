@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Our Universe — Galaxy to Multiverse · BenCraft-IO</title>
+<meta name="description" content="Zoom out from Earth through the solar system, Milky Way and observable universe into the multiverse — an original creative-coding piece by BenCraft-IO with generated ambient music.">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:#010208}
+  body{font-family:ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Bengali",sans-serif;color:#e8ecff}
+  #scene{position:fixed;inset:0;touch-action:none;cursor:grab}
+  #scene:active{cursor:grabbing}
+  .hud{position:fixed;left:0;right:0;top:0;padding:16px 18px 8px;text-align:center;pointer-events:none;
+    background:linear-gradient(180deg,rgba(1,2,14,.75),transparent)}
+  .hud h1{font-size:clamp(24px,5.5vw,40px);letter-spacing:.04em;text-shadow:0 0 26px rgba(140,160,255,.8)}
+  .hud .sub{font-style:italic;opacity:.85;font-size:clamp(12px,2.8vw,15px);margin-top:2px}
+  #scaleBox{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;text-align:center;pointer-events:none;
+    background:rgba(8,10,34,.55);border:1px solid rgba(160,175,255,.35);border-radius:16px;padding:8px 20px;backdrop-filter:blur(6px)}
+  #scaleName{font-size:clamp(17px,4vw,23px);font-weight:800;letter-spacing:.06em;text-shadow:0 0 16px rgba(150,170,255,.9)}
+  #scaleSize{font-size:13px;opacity:.85;margin-top:1px}
+  #dots{display:flex;gap:7px;justify-content:center;margin-top:7px}
+  #dots span{width:8px;height:8px;border-radius:50%;background:rgba(200,210,255,.28);transition:all .3s}
+  #dots span.on{background:#cdd8ff;box-shadow:0 0 10px #9db4ff;transform:scale(1.35)}
+  .bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(12px + env(safe-area-inset-bottom));
+    display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;
+    background:linear-gradient(0deg,rgba(1,2,14,.82),transparent)}
+  button{pointer-events:auto;border:1px solid rgba(170,185,255,.55);background:rgba(24,30,80,.72);color:#eef1ff;
+    font:inherit;font-weight:700;font-size:14px;border-radius:999px;padding:10px 18px;cursor:pointer;
+    box-shadow:0 0 18px rgba(110,130,255,.35)}
+  button:active{transform:scale(.96)}
+  #zoomRange{width:min(300px,44vw);accent-color:#9db4ff}
+  #volRange{width:84px;accent-color:#ffb7d9}
+  .lbl{font-size:12px;opacity:.85}
+  .hint{position:fixed;left:0;right:0;bottom:158px;text-align:center;font-size:12.5px;opacity:.75;pointer-events:none;
+    text-shadow:0 1px 8px #000}
+  .credit{position:fixed;right:14px;top:14px;font-size:11px;letter-spacing:.28em;opacity:.7;pointer-events:none}
+  @media (max-width:560px){.credit{display:none}.hint{bottom:196px}#scaleBox{bottom:132px}}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="hud">
+  <h1>🌌 Our Universe</h1>
+  <div class="sub">from one small blue planet… to everything, and everything beyond</div>
+</div>
+<div class="credit">BENCRAFT-IO</div>
+<div class="hint">pinch / scroll / slide to zoom out through reality · drag to look around · tap a bubble universe ✨</div>
+<div id="scaleBox">
+  <div id="scaleName">Earth</div>
+  <div id="scaleSize">12,742 km across</div>
+  <div id="dots"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+</div>
+<div class="bar">
+  <button id="zoomOutBtn" aria-label="Zoom out">− Zoom out</button>
+  <input id="zoomRange" type="range" min="0" max="500" value="0" aria-label="Zoom through scales">
+  <button id="zoomInBtn" aria-label="Zoom in">Zoom in +</button>
+  <button id="musicBtn">🎵 Music: off</button>
+  <span class="lbl">🔊</span>
+  <input id="volRange" type="range" min="0" max="100" value="70" aria-label="Music volume">
+  <button id="journeyBtn">▶ Journey</button>
+</div>
+
+<script>
+"use strict";
+/* Our Universe — original creative coding by BenCraft-IO.
+   One continuous logarithmic zoom: Earth -> Solar System -> Milky Way ->
+   Local Group -> Observable Universe -> Multiverse. Vanilla canvas +
+   WebAudio-generated ambient music. No external assets. */
+const canvas = document.getElementById("scene");
+const ctx = canvas.getContext("2d");
+const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const isSmall = Math.min(window.innerWidth, window.innerHeight) < 620;
+let W = 0, H = 0, DPR = 1, CX = 0, CY = 0, R = 0;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  canvas.style.width = W + "px"; canvas.style.height = H + "px";
+  CX = W / 2; CY = H * 0.47; R = Math.min(W, H);
+}
+window.addEventListener("resize", resize); resize();
+
+/* ---------- deterministic rng so the cosmos is the same every visit ---------- */
+let seed = 20261220;
+function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+function rr(a, b) { return a + rnd() * (b - a); }
+
+/* ---------- starfield layers (parallax) ---------- */
+const starLayers = [];
+for (let l = 0; l < 3; l++) {
+  const n = isSmall ? 130 : 240, arr = [];
+  for (let i = 0; i < n; i++) arr.push({ x: rnd(), y: rnd(), s: rr(0.5, 1.7) + l * 0.5, tw: rr(0, 6.28), hue: [210, 240, 45, 0][Math.floor(rnd() * 4)] });
+  starLayers.push(arr);
+}
+/* nebula clouds */
+const nebulae = [];
+for (let i = 0; i < 9; i++) nebulae.push({ x: rnd(), y: rnd(), r: rr(0.16, 0.42), hue: [265, 220, 320, 190, 285][i % 5], a: rr(0.05, 0.13) });
+
+/* ---------- Milky Way spiral particles ---------- */
+const GAL_N = isSmall ? 6500 : 14000;
+const galStars = [];
+for (let i = 0; i < GAL_N; i++) {
+  const arm = i % 2, t = Math.pow(rnd(), 0.62);           // 0 core -> 1 rim
+  const ang = arm * Math.PI + t * 4.4 + rr(-0.16, 0.16) * (0.4 + t);
+  const rad = 0.04 + t * 0.96;
+  const spread = rr(-1, 1) * 0.055 * (0.35 + t);
+  galStars.push({
+    x: Math.cos(ang) * rad + Math.cos(ang + 1.57) * spread,
+    y: (Math.sin(ang) * rad + Math.sin(ang + 1.57) * spread) * 0.62,
+    s: rr(0.4, 1.5), warm: rnd() < 0.55 - t * 0.3, tw: rr(0, 6.28)
+  });
+}
+/* our sun sits on a minor arm, ~60% out */
+const SUN = { x: Math.cos(2.55) * 0.6, y: Math.sin(2.55) * 0.6 * 0.62 };
+
+/* ---------- galaxy cluster (Local Group / observable web) ---------- */
+const cluster = [];
+for (let i = 0; i < 150; i++) {
+  const a = rnd() * 6.283, d = Math.pow(rnd(), 0.7);
+  cluster.push({ x: Math.cos(a) * d, y: Math.sin(a) * d * 0.72, r: rr(0.012, 0.05) * (1.25 - d * 0.6),
+    hue: [220, 45, 275, 200, 330][Math.floor(rnd() * 5)], tilt: rr(0, 3.14), name: null });
+}
+cluster[0] = { x: 0, y: 0, r: 0.055, hue: 45, tilt: 0.6, name: "Milky Way" };
+cluster[1] = { x: 0.34, y: -0.2, r: 0.06, hue: 220, tilt: 1.2, name: "Andromeda" };
+cluster[2] = { x: -0.28, y: 0.24, r: 0.03, hue: 275, tilt: 0.2, name: "Triangulum" };
+
+/* ---------- multiverse bubbles ---------- */
+const bubbles = [];
+const BUB_HUES = [210, 265, 320, 160, 45, 190, 285, 350, 120, 235];
+for (let i = 0; i < 27; i++) {
+  const a = rnd() * 6.283, d = i === 0 ? 0 : 0.22 + Math.pow(rnd(), 0.8) * 0.85;
+  bubbles.push({ x: Math.cos(a) * d * 1.25, y: Math.sin(a) * d * 0.78, r: i === 0 ? 0.16 : rr(0.055, 0.15),
+    hue: i === 0 ? 215 : BUB_HUES[i % BUB_HUES.length], ph: rr(0, 6.28), ours: i === 0, sx: 0, sy: 0, sr: 0 });
+}
+const ripples = [];
+
+/* ---------- solar system ---------- */
+const planets = [
+  { name: "Mercury", d: 0.16, s: 0.012, c: "#b8a89a", v: 1.6 },
+  { name: "Venus",   d: 0.23, s: 0.02,  c: "#e8c98a", v: 1.17 },
+  { name: "Earth",   d: 0.31, s: 0.021, c: "#5aa7ff", v: 1.0 },
+  { name: "Mars",    d: 0.39, s: 0.016, c: "#e07a4a", v: 0.81 },
+  { name: "Jupiter", d: 0.55, s: 0.052, c: "#d9b48c", v: 0.44 },
+  { name: "Saturn",  d: 0.7,  s: 0.044, c: "#e6d3a3", v: 0.32, ring: true },
+  { name: "Uranus",  d: 0.84, s: 0.03,  c: "#9fe3e0", v: 0.23 },
+  { name: "Neptune", d: 0.96, s: 0.029, c: "#6a86ff", v: 0.18 }
+];
+planets.forEach((p, i) => { p.a = i * 0.9 + 0.6; });
+
+/* shooting stars */
+const shoots = [];
+function spawnShoot() {
+  shoots.push({ x: rr(0.1, 0.95), y: rr(0.02, 0.4), vx: rr(-0.55, -0.3), vy: rr(0.22, 0.4), life: 1 });
+}
+
+/* ---------- zoom state: z in [0,5], one integer per scale ---------- */
+const LEVELS = [
+  { name: "Earth",               size: "12,742 km across · our home 💙" },
+  { name: "Solar System",        size: "≈ 9 billion km to Neptune" },
+  { name: "Milky Way Galaxy",    size: "≈ 100,000 light-years · 200+ billion stars" },
+  { name: "Local Group",         size: "≈ 10 million light-years · 80+ galaxies" },
+  { name: "Observable Universe", size: "≈ 93 billion light-years across" },
+  { name: "The Multiverse",      size: "∞ bubble universes · ours is one of many ✨" }
+];
+let z = 0, zTarget = 0, panX = 0, panY = 0, journey = false;
+const scaleName = document.getElementById("scaleName");
+const scaleSize = document.getElementById("scaleSize");
+const dots = Array.from(document.querySelectorAll("#dots span"));
+const zoomRange = document.getElementById("zoomRange");
+
+function setZoom(v) { zTarget = Math.max(0, Math.min(5, v)); }
+zoomRange.addEventListener("input", () => { journey = false; journeyBtn.textContent = "▶ Journey"; setZoom(zoomRange.value / 100); });
+document.getElementById("zoomOutBtn").addEventListener("click", () => setZoom(Math.min(5, Math.floor(zTarget) + 1)));
+document.getElementById("zoomInBtn").addEventListener("click", () => setZoom(Math.max(0, Math.ceil(zTarget) - 1)));
+const journeyBtn = document.getElementById("journeyBtn");
+journeyBtn.addEventListener("click", () => {
+  journey = !journey;
+  if (journey && zTarget >= 4.99) { z = 0; zTarget = 0; }
+  journeyBtn.textContent = journey ? "⏸ Journey" : "▶ Journey";
+  startMusic();
+});
+
+/* pointer: drag pan, pinch zoom, tap bubbles */
+const pointers = new Map();
+let pinchD = 0, downAt = 0, downX = 0, downY = 0, moved = false;
+canvas.addEventListener("pointerdown", e => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) {
+    const p = Array.from(pointers.values());
+    pinchD = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+  }
+  downAt = performance.now(); downX = e.clientX; downY = e.clientY; moved = false;
+  startMusic();
+});
+canvas.addEventListener("pointermove", e => {
+  if (!pointers.has(e.pointerId)) return;
+  const prev = pointers.get(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) > 7) moved = true;
+  if (pointers.size === 2) {
+    const p = Array.from(pointers.values());
+    const d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+    if (pinchD > 0) { journey = false; journeyBtn.textContent = "▶ Journey"; setZoom(zTarget - Math.log2(d / pinchD) * 0.9); }
+    pinchD = d;
+  } else if (pointers.size === 1) {
+    panX += e.clientX - prev.x; panY += e.clientY - prev.y;
+    panX = Math.max(-R * 0.6, Math.min(R * 0.6, panX));
+    panY = Math.max(-R * 0.6, Math.min(R * 0.6, panY));
+  }
+});
+function endPointer(e) {
+  const wasTap = !moved && performance.now() - downAt < 350 && pointers.size === 1;
+  pointers.delete(e.pointerId); pinchD = 0;
+  if (wasTap) tapAt(e.clientX, e.clientY);
+}
+canvas.addEventListener("pointerup", endPointer);
+canvas.addEventListener("pointercancel", e => { pointers.delete(e.pointerId); pinchD = 0; });
+canvas.addEventListener("wheel", e => {
+  e.preventDefault(); journey = false; journeyBtn.textContent = "▶ Journey";
+  setZoom(zTarget + Math.sign(e.deltaY) * 0.22);
+}, { passive: false });
+canvas.addEventListener("dblclick", () => { panX = 0; panY = 0; });
+
+function tapAt(x, y) {
+  if (z > 4.15) {
+    for (const b of bubbles) {
+      if (Math.hypot(x - b.sx, y - b.sy) < Math.max(b.sr, 26)) {
+        ripples.push({ x: b.sx, y: b.sy, r: b.sr, hue: b.hue, life: 1 });
+        chime(b.ours ? 880 : 440 + (b.hue % 5) * 110);
+        if (b.ours) setZoom(4.55);
+        return;
+      }
+    }
+  }
+  ripples.push({ x, y, r: 6, hue: 230, life: 1 });
+  chime(660);
+}
+
+/* ---------- drawing helpers ---------- */
+function glow(x, y, r, hue, a) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, "hsla(" + hue + ",95%,78%," + a + ")");
+  g.addColorStop(0.4, "hsla(" + hue + ",90%,62%," + a * 0.45 + ")");
+  g.addColorStop(1, "hsla(" + hue + ",90%,55%,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+}
+function label(x, y, text, a, size, color) {
+  if (a <= 0.02) return;
+  ctx.save(); ctx.globalAlpha = Math.min(1, a);
+  ctx.font = "700 " + (size || 13) + "px system-ui,sans-serif";
+  ctx.textAlign = "center";
+  ctx.shadowColor = "rgba(0,0,10,.9)"; ctx.shadowBlur = 6;
+  ctx.fillStyle = color || "#dfe7ff";
+  ctx.fillText(text, x, y); ctx.restore();
+}
+/* scene transform for a level: shrinks as you zoom past it, grows as you approach */
+function scene(level) {
+  const diff = z - level;
+  const f = Math.pow(0.30, diff);
+  const a = Math.max(0, 1 - Math.abs(diff) * 1.25);
+  return { f, a, cx: CX + panX * Math.min(1, f), cy: CY + panY * Math.min(1, f), u: R * 0.46 * f };
+}
+
+function drawEarth(t) {
+  const s = scene(0); if (s.a <= 0) return;
+  const r = s.u * 0.62;
+  ctx.save(); ctx.globalAlpha = s.a;
+  glow(s.cx, s.cy, r * 2.1, 215, 0.5);
+  const g = ctx.createRadialGradient(s.cx - r * 0.4, s.cy - r * 0.4, r * 0.1, s.cx, s.cy, r);
+  g.addColorStop(0, "#9fd8ff"); g.addColorStop(0.45, "#3d8bff"); g.addColorStop(0.8, "#1450b8"); g.addColorStop(1, "#071f52");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(s.cx, s.cy, r, 0, 6.283); ctx.fill();
+  /* continents (soft blobs, slowly rotating) */
+  ctx.save(); ctx.beginPath(); ctx.arc(s.cx, s.cy, r, 0, 6.283); ctx.clip();
+  ctx.fillStyle = "rgba(64,190,110,.85)";
+  const rot = reduced ? 0 : t * 0.02;
+  const blobs = [[-0.35, -0.3, 0.34], [0.25, -0.45, 0.26], [0.05, 0.15, 0.4], [-0.5, 0.35, 0.24], [0.55, 0.3, 0.2], [0.35, -0.05, 0.18]];
+  for (const b of blobs) {
+    const bx = s.cx + Math.cos(rot + b[0] * 3) * r * 0.75, by = s.cy + b[1] * r;
+    ctx.beginPath(); ctx.ellipse(bx, by, r * b[2], r * b[2] * 0.62, b[0], 0, 6.283); ctx.fill();
+  }
+  ctx.fillStyle = "rgba(255,255,255,.5)";  /* clouds */
+  for (let i = 0; i < 7; i++) {
+    const a = rot * 1.6 + i * 0.95, d = r * (0.3 + (i % 3) * 0.24);
+    ctx.beginPath(); ctx.ellipse(s.cx + Math.cos(a) * d, s.cy + Math.sin(a * 1.3) * r * 0.55, r * 0.3, r * 0.07, a, 0, 6.283); ctx.fill();
+  }
+  const sh = ctx.createLinearGradient(s.cx - r, 0, s.cx + r, 0);  /* night side */
+  sh.addColorStop(0.55, "rgba(0,0,20,0)"); sh.addColorStop(1, "rgba(0,0,25,.72)");
+  ctx.fillStyle = sh; ctx.fillRect(s.cx - r, s.cy - r, r * 2, r * 2);
+  ctx.restore();
+  ctx.strokeStyle = "rgba(150,205,255,.8)"; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(s.cx, s.cy, r * 1.02, 0, 6.283); ctx.stroke();
+  /* moon */
+  const ma = reduced ? 2.2 : t * 0.11, mx = s.cx + Math.cos(ma) * r * 1.85, my = s.cy + Math.sin(ma) * r * 0.72;
+  glow(mx, my, r * 0.34, 230, 0.35);
+  const mg = ctx.createRadialGradient(mx - r * 0.05, my - r * 0.05, 1, mx, my, r * 0.17);
+  mg.addColorStop(0, "#ffffff"); mg.addColorStop(1, "#9aa4b8");
+  ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mx, my, r * 0.17, 0, 6.283); ctx.fill();
+  label(s.cx, s.cy + r + 30, "Earth 💙  ·  Moon", s.a, 15);
+  ctx.restore();
+}
+
+function drawSolar(t) {
+  const s = scene(1); if (s.a <= 0) return;
+  ctx.save(); ctx.globalAlpha = s.a;
+  glow(s.cx, s.cy, s.u * 0.34, 45, 0.85);
+  const sg = ctx.createRadialGradient(s.cx, s.cy, 0, s.cx, s.cy, s.u * 0.085);
+  sg.addColorStop(0, "#fff7d6"); sg.addColorStop(0.6, "#ffd75e"); sg.addColorStop(1, "#ff9a2e");
+  ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(s.cx, s.cy, s.u * 0.085, 0, 6.283); ctx.fill();
+  label(s.cx, s.cy + s.u * 0.085 + 18, "Sun ☀️", s.a, 13, "#ffe9a8");
+  for (const p of planets) {
+    ctx.strokeStyle = "rgba(170,190,255,.20)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(s.cx, s.cy, s.u * p.d, s.u * p.d * 0.94, 0, 0, 6.283); ctx.stroke();
+    const a = p.a + (reduced ? 0 : t * 0.14 * p.v);
+    const x = s.cx + Math.cos(a) * s.u * p.d, y = s.cy + Math.sin(a) * s.u * p.d * 0.94;
+    const pr = Math.max(2.2, s.u * p.s);
+    if (p.ring) {
+      ctx.strokeStyle = "rgba(240,220,170,.75)"; ctx.lineWidth = Math.max(1.4, pr * 0.32);
+      ctx.beginPath(); ctx.ellipse(x, y, pr * 1.9, pr * 0.55, -0.35, 0, 6.283); ctx.stroke();
+    }
+    ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(x, y, pr, 0, 6.283); ctx.fill();
+    if (p.name === "Earth") glow(x, y, pr * 3.2, 215, 0.55);
+    label(x, y - pr - 7, p.name, s.a * 0.95, 12, p.name === "Earth" ? "#a8d4ff" : "#dfe7ff");
+  }
+  ctx.restore();
+}
+
+function drawGalaxy(t) {
+  const s = scene(2); if (s.a <= 0) return;
+  ctx.save(); ctx.globalAlpha = s.a;
+  const rot = reduced ? 0.4 : t * 0.016;
+  const cosR = Math.cos(rot), sinR = Math.sin(rot);
+  glow(s.cx, s.cy, s.u * 0.55, 45, 0.55);
+  for (const st of galStars) {
+    const x = s.cx + (st.x * cosR - st.y * sinR) * s.u;
+    const y = s.cy + (st.x * sinR + st.y * cosR) * s.u;
+    const tw = 0.65 + 0.35 * Math.sin(t * 1.7 + st.tw);
+    ctx.fillStyle = st.warm ? "rgba(255,224,170," + (0.75 * tw) + ")" : "rgba(190,214,255," + (0.8 * tw) + ")";
+    const sz = st.s * Math.max(0.55, s.f);
+    ctx.fillRect(x, y, sz, sz);
+  }
+  glow(s.cx, s.cy, s.u * 0.17, 48, 0.95);
+  const sx = s.cx + (SUN.x * cosR - SUN.y * sinR) * s.u;
+  const sy = s.cy + (SUN.x * sinR + SUN.y * cosR) * s.u;
+  const pulse = 1 + 0.25 * Math.sin(t * 3);
+  ctx.strokeStyle = "rgba(140,255,190,.95)"; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(sx, sy, 11 * pulse, 0, 6.283); ctx.stroke();
+  glow(sx, sy, 26, 150, 0.7);
+  label(sx, sy - 22, "☀️ our Sun — you are here", s.a, 14, "#b6ffd2");
+  label(s.cx, s.cy + s.u * 0.72 + 26, "Milky Way · barred spiral", s.a * 0.9, 13);
+  ctx.restore();
+}
+
+function drawCluster(t, level) {
+  const s = scene(level); if (s.a <= 0) return;
+  ctx.save(); ctx.globalAlpha = s.a;
+  const web = level === 4;
+  if (web) {  /* cosmic web threads */
+    ctx.strokeStyle = "rgba(150,170,255,.13)"; ctx.lineWidth = 1;
+    for (let i = 0; i < cluster.length; i += 3) {
+      const a = cluster[i], b = cluster[(i + 7) % cluster.length];
+      ctx.beginPath();
+      ctx.moveTo(s.cx + a.x * s.u * 1.15, s.cy + a.y * s.u * 1.15);
+      ctx.lineTo(s.cx + b.x * s.u * 1.15, s.cy + b.y * s.u * 1.15);
+      ctx.stroke();
+    }
+    glow(s.cx, s.cy, s.u * 1.25, 255, 0.16);
+  }
+  for (const g of cluster) {
+    const x = s.cx + g.x * s.u * (web ? 1.15 : 1), y = s.cy + g.y * s.u * (web ? 1.15 : 1);
+    const gr = Math.max(2, g.r * s.u * (web ? 0.55 : 1));
+    glow(x, y, gr * 2.6, g.hue, 0.5);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(g.tilt + (reduced ? 0 : t * 0.01));
+    ctx.fillStyle = "hsla(" + g.hue + ",85%,82%,.95)";
+    ctx.beginPath(); ctx.ellipse(0, 0, gr, gr * 0.42, 0, 0, 6.283); ctx.fill();
+    ctx.restore();
+    if (g.name && !web) label(x, y - gr - 9, g.name, s.a, 13, g.name === "Milky Way" ? "#ffe9a8" : "#dfe7ff");
+    if (g.name === "Milky Way" && web) label(x, y - gr - 12, "our Local Group", s.a, 13, "#ffe9a8");
+  }
+  label(s.cx, s.cy + s.u * 0.86 + 30, web ? "93 billion light-years of galaxies" : "the Local Group of galaxies", s.a * 0.9, 13);
+  ctx.restore();
+}
+
+function drawMultiverse(t) {
+  const s = scene(5); if (s.a <= 0) return;
+  ctx.save(); ctx.globalAlpha = s.a;
+  /* connecting light threads */
+  for (let i = 1; i < bubbles.length; i++) {
+    const b = bubbles[i], o = bubbles[0];
+    const x1 = s.cx + o.x * s.u, y1 = s.cy + o.y * s.u;
+    const x2 = s.cx + b.x * s.u, y2 = s.cy + b.y * s.u;
+    const grd = ctx.createLinearGradient(x1, y1, x2, y2);
+    grd.addColorStop(0, "hsla(215,95%,75%,.35)");
+    grd.addColorStop(1, "hsla(" + b.hue + ",95%,72%,.05)");
+    ctx.strokeStyle = grd; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo((x1 + x2) / 2, (y1 + y2) / 2 - 24, x2, y2); ctx.stroke();
+  }
+  for (const b of bubbles) {
+    const bob = reduced ? 0 : Math.sin(t * 0.5 + b.ph) * 7;
+    const x = s.cx + b.x * s.u, y = s.cy + b.y * s.u + bob;
+    const r = Math.max(7, b.r * s.u * (1 + (reduced ? 0 : 0.03 * Math.sin(t * 0.9 + b.ph))));
+    b.sx = x; b.sy = y; b.sr = r;
+    glow(x, y, r * 2.1, b.hue, b.ours ? 0.75 : 0.45);
+    const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.08, x, y, r);
+    g.addColorStop(0, "hsla(" + b.hue + ",100%,90%,.95)");
+    g.addColorStop(0.5, "hsla(" + b.hue + ",92%,64%,.55)");
+    g.addColorStop(1, "hsla(" + b.hue + ",92%,42%,.16)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = "hsla(" + b.hue + ",100%,85%," + (b.ours ? 0.95 : 0.55) + ")";
+    ctx.lineWidth = b.ours ? 2.2 : 1.2;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.stroke();
+    /* tiny galaxy swirl inside each bubble */
+    ctx.save(); ctx.translate(x, y); ctx.rotate(b.ph + (reduced ? 0 : t * 0.12));
+    ctx.strokeStyle = "hsla(" + b.hue + ",100%,92%,.8)"; ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let k = 0; k <= 22; k++) {
+      const aa = k * 0.42, dd = r * 0.55 * (k / 22);
+      const px = Math.cos(aa) * dd, py = Math.sin(aa) * dd * 0.6;
+      if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke(); ctx.restore();
+    if (b.ours) label(x, y + r + 24, "✨ our universe", s.a, 16, "#cfe2ff");
+  }
+  ctx.restore();
+}
+
+/* ---------- generated ambient music (WebAudio, no files) ---------- */
+let AC = null, master = null, musicOn = false, padTimer = null, pluckTimer = null, padNodes = [];
+const musicBtn = document.getElementById("musicBtn");
+const volRange = document.getElementById("volRange");
+const CHORDS = [  /* Am – F – C – G, warm and spacious */
+  [110.0, 164.81, 261.63, 329.63],
+  [87.31, 130.81, 220.0, 349.23],
+  [98.0, 146.83, 246.94, 392.0],
+  [82.41, 123.47, 196.0, 329.63]
+];
+const PENTA = [440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+let chordIdx = 0;
+
+function buildAudio() {
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  master = AC.createGain(); master.gain.value = 0;
+  const comp = AC.createDynamicsCompressor();
+  master.connect(comp); comp.connect(AC.destination);
+  /* gentle echo for space */
+  const delay = AC.createDelay(1); delay.delayTime.value = 0.42;
+  const fb = AC.createGain(); fb.gain.value = 0.34;
+  const wet = AC.createGain(); wet.gain.value = 0.28;
+  master.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(comp);
+  /* sub drone */
+  const sub = AC.createOscillator(), subG = AC.createGain();
+  sub.type = "sine"; sub.frequency.value = 55; subG.gain.value = 0.05;
+  sub.connect(subG); subG.connect(master); sub.start();
+}
+function playPad() {
+  if (!musicOn || !AC) return;
+  const now = AC.currentTime, chord = CHORDS[chordIdx % CHORDS.length]; chordIdx++;
+  const filter = AC.createBiquadFilter(); filter.type = "lowpass";
+  filter.frequency.value = 500 + z * 260; filter.Q.value = 0.6;
+  const g = AC.createGain(); g.gain.setValueAtTime(0, now);
+  const peak = 0.045 + z * 0.012;
+  g.gain.linearRampToValueAtTime(peak, now + 3.2);
+  g.gain.linearRampToValueAtTime(0.0001, now + 11.5);
+  filter.connect(g); g.connect(master);
+  for (const f of chord) {
+    for (const det of [-5, 5]) {
+      const o = AC.createOscillator(); o.type = "triangle";
+      o.frequency.value = f; o.detune.value = det;
+      o.connect(filter); o.start(now); o.stop(now + 12);
+      padNodes.push(o);
+    }
+  }
+  padTimer = setTimeout(playPad, 8200);
+}
+function pluck(freq, vol, dur) {
+  if (!AC) return;
+  const now = AC.currentTime;
+  const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain();
+  o.type = "sine"; o.frequency.value = freq;
+  o2.type = "sine"; o2.frequency.value = freq * 2;
+  const g2 = AC.createGain(); g2.gain.value = 0.32;
+  g.gain.setValueAtTime(0, now);
+  g.gain.linearRampToValueAtTime(vol, now + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(master);
+  o.start(now); o2.start(now); o.stop(now + dur + 0.1); o2.stop(now + dur + 0.1);
+}
+function schedulePluck() {
+  if (!musicOn) return;
+  const density = 0.35 + z * 0.13;               /* grander as you zoom out */
+  if (Math.random() < density) {
+    const base = PENTA[Math.floor(Math.random() * PENTA.length)];
+    pluck(base, 0.10 + z * 0.014, 3.4);
+    if (z > 2.6 && Math.random() < 0.45) setTimeout(() => pluck(base * 1.5, 0.06, 3), 340);
+    if (z > 4 && Math.random() < 0.4) setTimeout(() => pluck(base * 2, 0.045, 4.2), 680); /* shimmer */
+  }
+  pluckTimer = setTimeout(schedulePluck, 900 + Math.random() * 2100);
+}
+function chime(freq) { if (musicOn && AC) pluck(freq, 0.14, 3.8); }
+function startMusic() {
+  if (musicOn) { if (AC && AC.state === "suspended") AC.resume(); return; }
+  try {
+    if (!AC) buildAudio();
+    if (AC.state === "suspended") AC.resume();
+    musicOn = true;
+    master.gain.cancelScheduledValues(AC.currentTime);
+    master.gain.linearRampToValueAtTime((volRange.value / 100) * 0.9, AC.currentTime + 1.6);
+    musicBtn.textContent = "🎵 Music: on";
+    playPad(); schedulePluck();
+  } catch (err) { musicBtn.textContent = "🎵 Music unavailable"; }
+}
+function stopMusic() {
+  musicOn = false;
+  clearTimeout(padTimer); clearTimeout(pluckTimer);
+  if (AC && master) master.gain.linearRampToValueAtTime(0, AC.currentTime + 0.8);
+  musicBtn.textContent = "🎵 Music: off";
+}
+musicBtn.addEventListener("click", () => { if (musicOn) stopMusic(); else startMusic(); });
+volRange.addEventListener("input", () => {
+  if (musicOn && AC) master.gain.linearRampToValueAtTime((volRange.value / 100) * 0.9, AC.currentTime + 0.15);
+});
+
+/* ---------- main loop ---------- */
+let last = performance.now(), shootClock = 2;
+function frame(nowMs) {
+  const dt = Math.min(0.05, (nowMs - last) / 1000); last = nowMs;
+  const t = nowMs / 1000;
+  if (journey) {
+    zTarget = Math.min(5, zTarget + dt * 0.14);
+    if (zTarget >= 5) { journey = false; journeyBtn.textContent = "↺ Journey again"; }
+  }
+  z += (zTarget - z) * Math.min(1, dt * 3.2);
+  if (document.activeElement !== zoomRange) zoomRange.value = Math.round(z * 100);
+  const li = Math.round(z);
+  scaleName.textContent = LEVELS[li].name;
+  scaleSize.textContent = LEVELS[li].size;
+  dots.forEach((d, i) => d.classList.toggle("on", i === li));
+
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const bg = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.75);
+  bg.addColorStop(0, "#0a1030"); bg.addColorStop(0.55, "#04061c"); bg.addColorStop(1, "#010208");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+  /* nebulae + parallax stars (drift opposite pan, scale with zoom) */
+  for (const n of nebulae) {
+    const x = ((n.x * W - panX * 0.12) % W + W) % W, y = ((n.y * H - panY * 0.12) % H + H) % H;
+    glow(x, y, n.r * R * (1 + z * 0.14), n.hue, n.a);
+  }
+  starLayers.forEach((layer, li2) => {
+    const par = 0.04 + li2 * 0.07;
+    for (const st of layer) {
+      const x = ((st.x * W - panX * par) % W + W) % W;
+      const y = ((st.y * H - panY * par) % H + H) % H;
+      const tw = reduced ? 0.8 : 0.55 + 0.45 * Math.sin(t * 2 + st.tw);
+      ctx.fillStyle = "hsla(" + st.hue + ",90%,88%," + (0.75 * tw) + ")";
+      ctx.fillRect(x, y, st.s, st.s);
+    }
+  });
+
+  drawEarth(t);
+  drawSolar(t);
+  drawGalaxy(t);
+  drawCluster(t, 3);
+  drawCluster(t, 4);
+  drawMultiverse(t);
+
+  /* shooting stars */
+  shootClock -= dt;
+  if (shootClock <= 0 && !reduced) { spawnShoot(); shootClock = 2.5 + Math.random() * 5; }
+  for (let i = shoots.length - 1; i >= 0; i--) {
+    const sh = shoots[i];
+    sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.life -= dt * 0.85;
+    if (sh.life <= 0) { shoots.splice(i, 1); continue; }
+    const x = sh.x * W, y = sh.y * H;
+    const grad = ctx.createLinearGradient(x, y, x - sh.vx * 130, y - sh.vy * 130);
+    grad.addColorStop(0, "rgba(255,255,255," + (0.95 * sh.life) + ")");
+    grad.addColorStop(1, "rgba(160,190,255,0)");
+    ctx.strokeStyle = grad; ctx.lineWidth = 2; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - sh.vx * 130, y - sh.vy * 130); ctx.stroke();
+  }
+  /* tap ripples */
+  for (let i = ripples.length - 1; i >= 0; i--) {
+    const rp = ripples[i];
+    rp.r += dt * 190; rp.life -= dt * 0.9;
+    if (rp.life <= 0) { ripples.splice(i, 1); continue; }
+    ctx.strokeStyle = "hsla(" + rp.hue + ",100%,82%," + (0.8 * rp.life) + ")";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(rp.x, rp.y, rp.r, 0, 6.283); ctx.stroke();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

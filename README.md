@@ -1,6 +1,6 @@
 # BenCraft Garden 🌿
 
-Four original single-file creative-coding pieces by **BenCraft-IO** —
+Five original single-file creative-coding pieces by **BenCraft-IO** —
 botany, code, and a little bit of light.
 
 > Original work by BenCraft-IO, inspired by creative coding.
@@ -45,12 +45,24 @@ snowflakes drift down, chimney smoke curls from the cabin, and the snow
 visibly piles up. Move to stir a gust, tap for a heart burst of sparkles;
 **“Let it snow more”** thickens the snowfall.
 
+### 🌌 [Our Universe](universe-multiverse.html)
+One continuous logarithmic zoom from **Earth** (with its Moon) out through
+the **solar system** (labelled orbiting planets), the **Milky Way** (14,000
+spiral-arm star particles, our Sun marked "you are here"), the **Local
+Group**, the **observable universe** (cosmic-web threads), and finally the
+**multiverse** — 27 glowing bubble universes joined by light threads, ours
+highlighted. Pinch, scroll, slide, or press **Journey** for an auto voyage;
+the HUD names each scale and its size. **Background music is generated live
+with WebAudio** (no audio files): evolving pad chords, sparse pentatonic
+plucks, a sub drone and shimmer that grows grander as you zoom out. Tap a
+bubble universe for a ripple and a chime.
+
 ## How to run
 
 - **Just open it:** double-click any `.html` file. No build step, no npm,
   no internet needed — pure canvas 2D + vanilla JavaScript, system fonts.
 - **GitHub Pages:** this folder is a ready-to-publish Pages site.
-  `index.html` is the landing page linking all four pieces. Enable Pages
+  `index.html` is the landing page linking all five pieces. Enable Pages
   on the repo (Settings → Pages → deploy from branch, root) and it goes live.
 - Works on phone and desktop; touch supported; particle counts and pixel
   ratio are capped for smooth 60 fps; `prefers-reduced-motion` is respected.
