@@ -46,30 +46,34 @@ visibly piles up. Move to stir a gust, tap for a heart burst of sparkles;
 **“Let it snow more”** thickens the snowfall.
 
 ### 🌌 [Our Universe](universe-multiverse.html)
-One continuous logarithmic zoom from **Earth** (detailed continents, cloud
-swirls, city lights, its Moon) out through the **solar system** (textured,
-labelled planets — Jupiter's bands and Great Red Spot, Saturn's rings), the
-**Milky Way** (24,000 spiral-arm stars with dust lanes and nebulae, our Sun
-marked "you are here"), the **Local Group** (spiral-structured galaxies), the
-**observable universe** (cosmic-web threads), and finally the **multiverse**
-— 27 glowing bubble universes with inner galaxies, ours highlighted.
-**Sky Walk style sky** at the Earth stage: named bright stars (Sirius, Vega,
-Betelgeuse, Polaris…), constellation lines and names (Orion, Ursa Major,
-Cassiopeia, Scorpius, Leo, Taurus), a Milky Way band, twilight horizon,
-compass markers (N/E/S/W) that shift as you drag, and an optional celestial
-grid toggle. Entering each stage **slows the zoom** and slides in an info
-card with interesting facts and a "did you know" line; tap any star,
-constellation, planet, galaxy or bubble for its own fact card. Clean bottom
-control dock: scale name/size, − slider +, Journey, music and volume, grid.
+A **Star Walk style sky map that zooms out to the multiverse**, built on
+**real NASA / ESA / Hubble imagery** (public domain, in `assets/`, ~2.4 MB
+total, preloaded with a progress screen). At the Earth stage you look
+around a living night sky: drag to pan with a **compass strip**, named
+bright stars (Sirius, Vega, Betelgeuse, Polaris…) with diffraction spikes,
+**constellation lines and names** (Orion, Ursa Major, Cassiopeia,
+Scorpius, Leo, Cygnus, Taurus), the Milky Way band, twilight horizon,
+optional celestial **grid**, and a **sky-time slider** that rotates the
+whole sky through the night. Tap any star or constellation for its story.
+Then pinch / slide / press **▶ Journey** to zoom out through the
+**solar system** (photoreal NASA planet discs — Apollo Earth, Juno
+Jupiter, Cassini Saturn with its rings), the **Milky Way** (Whirlpool
+galaxy photo, our Sun marked "you are here"), the **Local Group** (real
+Andromeda and Triangulum photos), the **observable universe** (Hubble
+Deep Field with a cosmic-web overlay), and finally the **multiverse** —
+photographic galaxy bubbles, ours highlighted; tap a bubble for a ripple
+and chime. Entering each stage **slows the journey** and slides in a fact
+card with a "did you know" line. Clean bottom dock: scale name/size,
+− slider +, sky time, Journey, music, grid, volume.
 **Background music is generated live with WebAudio** (no audio files):
-evolving pad chords, sparse pentatonic plucks, a sub drone and shimmer that
-grows grander as you zoom out. All visuals are high-detail procedural canvas
-rendering (no external images), so it works fully offline.
+evolving pad chords, sparse pentatonic plucks, a sub drone that grows
+grander as you zoom out.
 
 ## How to run
 
-- **Just open it:** double-click any `.html` file. No build step, no npm,
-  no internet needed — pure canvas 2D + vanilla JavaScript, system fonts.
+- **Just open it:** double-click any `.html` file. No build step, no npm —
+  pure canvas 2D + vanilla JavaScript, system fonts. (Our Universe loads
+  its NASA photos from the local `assets/` folder, so keep them together.)
 - **GitHub Pages:** this folder is a ready-to-publish Pages site.
   `index.html` is the landing page linking all five pieces. Enable Pages
   on the repo (Settings → Pages → deploy from branch, root) and it goes live.
@@ -91,5 +95,9 @@ sequence plays from the beginning, or tap “Bloom again” to restart it.
 ## Credits
 
 Original work by **BenCraft-IO**, inspired by creative coding.
+Universe imagery: **NASA / ESA / Hubble** (public domain) — Apollo 17,
+Suomi NPP, SDO, MESSENGER, Magellan, Hubble, Juno, Cassini, Voyager,
+GALEX/Spitzer. Venus and Mercury discs are warm-tinted from NASA
+grayscale/UV frames for a natural look.
 
 Two curious minds, endless possibilities. 🥹✨
