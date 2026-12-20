@@ -35,7 +35,7 @@
   <p class="sub">snowing softly, in every language I know</p>
   <div class="brand">BenCraft-IO</div>
 </div>
-<p class="hint">move your finger — make a little wind ✨</p>
+<p class="hint">move for a little wind · tap for a heart ✨</p>
 <div class="controls"><button id="more" type="button">Let it snow more ❄</button></div>
 
 <script>
@@ -52,13 +52,20 @@
 
   let W = 0, H = 0, DPR = 1, groundY = 0;
   let stars = [], trees = [], flakes = [], words = [], settled = [], sparkles = [];
+  let meteors = [], smoke = [], fireflies = [];
   let density = 1;               // grows with the button
   let wind = 0, windTarget = 0;  // gentle gusts from pointer
   let pointer = { x: -9999, y: -9999, px: -9999, active: false };
-  let last = performance.now(), t = 0;
+  let last = performance.now(), t = 0, auroraT = 0;
+  let snowDepth = 0;             // accumulated snow, px, capped in step()
+  let meteorTimer = 3.5, smokeAcc = 0;
+  let parX = 0, parY = 0, parTX = 0, parTY = 0;   // smoothed parallax, -1..1
+  let chimney = { x: 0, y: 0 };  // cabin-layer coords, set by drawLand()
 
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = arr => arr[(Math.random() * arr.length) | 0];
+  const snowCap = () => Math.min(36, H * 0.05);
+  const surfaceY = () => groundY - snowDepth;
 
   function buildScenery() {
     stars = [];
@@ -67,18 +74,30 @@
       stars.push({ x: Math.random() * W, y: Math.random() * H * 0.72,
                    r: rand(0.5, 1.7), tw: rand(0.4, 1.6), ph: rand(0, 6.28) });
     trees = [];
-    for (let x = -20; x < W + 20; x += rand(46, 96)) {
+    for (let x = -70; x < W + 70; x += rand(46, 96)) {   // wide enough for parallax
       if (Math.random() < 0.16) continue;              // little clearings
       trees.push({ x, h: rand(52, 128) * (H < 560 ? 0.75 : 1), w: rand(15, 27) });
+    }
+    fireflies = [];
+    const nf = Math.min(W < 640 ? 18 : 30, Math.max(10, (W * H) / 50000 | 0));
+    for (let i = 0; i < nf; i++) {
+      const bokeh = Math.random() < 0.3;
+      fireflies.push({
+        x: Math.random() * W, y: rand(H * 0.42, Math.max(H * 0.5, groundY - 14)),
+        r: bokeh ? rand(7, 16) : rand(1.2, 2.6), bokeh,
+        vx: rand(-7, 7), vy: rand(-4, 4), ph: rand(0, 6.28), tw: rand(0.5, 1.4)
+      });
     }
   }
 
   function makeFlake(anywhere) {
+    const heart = Math.random() < 0.015;               // rare glowing heart-flake
     return {
       x: rand(-30, W + 30), y: anywhere ? rand(-H, H) : rand(-40, -6),
-      r: rand(0.8, 3.4), vy: rand(16, 52), sway: rand(8, 30),
+      r: heart ? rand(2.6, 4.6) : rand(0.8, 3.4),
+      vy: heart ? rand(14, 34) : rand(16, 52), sway: rand(8, 30),
       ph: rand(0, 6.28), spin: rand(-0.6, 0.6), a: rand(0.35, 0.95),
-      crystal: Math.random() < 0.05
+      crystal: !heart && Math.random() < 0.05, heart
     };
   }
   function makeWord(anywhere) {
@@ -113,24 +132,98 @@
     canvas.width = W * DPR; canvas.height = H * DPR;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     groundY = H - Math.max(56, H * 0.11);
+    snowDepth = Math.min(snowDepth, snowCap());
     buildScenery(); topUp(true);
   }
 
-  /* ---------- scenery ---------- */
+  /* ---------- shapes ---------- */
+  function drawHeart(x, y, s, rot) {                   // caller sets fill/alpha/shadow
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+    ctx.beginPath();
+    ctx.moveTo(0, s * 0.75);
+    ctx.bezierCurveTo(-s * 1.1, s * 0.05, -s * 0.75, -s * 0.85, 0, -s * 0.3);
+    ctx.bezierCurveTo(s * 0.75, -s * 0.85, s * 1.1, s * 0.05, 0, s * 0.75);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  /* ---------- sky ---------- */
+  function drawAurora() {
+    const ribbons = [
+      { y: 0.10, amp: 26, thick: 120, speed: 0.16, ph: 0.0, a: 0.20 },
+      { y: 0.17, amp: 34, thick: 150, speed: -0.11, ph: 2.4, a: 0.15 },
+      { y: 0.05, amp: 18, thick: 84, speed: 0.23, ph: 4.6, a: 0.12 }
+    ];
+    ctx.save();
+    ctx.translate(-parX * 9, -parY * 4);
+    ctx.globalCompositeOperation = "screen";
+    for (const rb of ribbons) {
+      const baseY = H * rb.y, phase = auroraT * rb.speed * 6.28 + rb.ph;
+      const top = [], bot = [];
+      for (let x = -48; x <= W + 48; x += 16) {
+        const y = baseY + Math.sin(x * 0.0035 + phase) * rb.amp
+                        + Math.sin(x * 0.009 - phase * 1.7) * rb.amp * 0.35;
+        top.push([x, y]);
+        bot.push([x, y + rb.thick * (0.65 + 0.35 * Math.sin(x * 0.005 + phase * 1.3))]);
+      }
+      const g = ctx.createLinearGradient(0, baseY - rb.amp, 0, baseY + rb.thick + rb.amp);
+      g.addColorStop(0, "hsla(150,95%,65%,0)");
+      g.addColorStop(0.35, "hsla(145,95%,62%," + rb.a + ")");
+      g.addColorStop(0.72, "hsla(265,90%,70%," + rb.a * 0.65 + ")");
+      g.addColorStop(1, "hsla(265,90%,70%,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(top[0][0], top[0][1]);
+      for (const p of top) ctx.lineTo(p[0], p[1]);
+      for (let i = bot.length - 1; i >= 0; i--) ctx.lineTo(bot[i][0], bot[i][1]);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "hsla(150,100%,78%," + rb.a * 0.8 + ")";   // bright lower edge
+      ctx.lineWidth = 1.6; ctx.beginPath();
+      ctx.moveTo(bot[0][0], bot[0][1]);
+      for (const p of bot) ctx.lineTo(p[0], p[1]);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawMeteors() {
+    ctx.save(); ctx.translate(-parX * 5, -parY * 3); ctx.lineCap = "round";
+    for (const m of meteors) {
+      const fade = Math.min(1, m.life / 0.35, (m.maxLife - m.life) / 0.15 + 0.2);
+      const tx = m.x - m.vx * 0.22, ty = m.y - m.vy * 0.22;
+      const g = ctx.createLinearGradient(m.x, m.y, tx, ty);
+      g.addColorStop(0, "rgba(255,255,255," + 0.9 * fade + ")");
+      g.addColorStop(0.35, "rgba(190,220,255," + 0.4 * fade + ")");
+      g.addColorStop(1, "rgba(190,220,255,0)");
+      ctx.strokeStyle = g; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.globalAlpha = fade; ctx.fillStyle = "#ffffff";
+      ctx.shadowColor = "rgba(200,225,255,0.95)"; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(m.x, m.y, 2.2, 0, 6.283); ctx.fill();
+      ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
   function drawSky() {
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, "#060b26"); g.addColorStop(0.45, "#101a44");
     g.addColorStop(0.78, "#2a2358"); g.addColorStop(1, "#3a2a5e");
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 
+    ctx.save(); ctx.translate(-parX * 5, -parY * 3);   // farthest layer
     for (const s of stars) {
       const a = 0.35 + 0.65 * Math.abs(Math.sin(t * s.tw + s.ph));
       ctx.globalAlpha = a * 0.9; ctx.fillStyle = "#eef1ff";
       ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
     }
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = 1; ctx.restore();
+
+    drawAurora();
+    drawMeteors();
 
     // moon with halo
+    ctx.save(); ctx.translate(-parX * 6, -parY * 3);
     const mx = W * 0.8, my = H * 0.17, mr = Math.min(46, W * 0.09 + 18);
     const halo = ctx.createRadialGradient(mx, my, mr * 0.4, mx, my, mr * 4.2);
     halo.addColorStop(0, "rgba(255,244,214,0.35)");
@@ -144,18 +237,20 @@
     for (const [dx, dy, r] of [[-0.32, -0.18, 0.16], [0.22, 0.3, 0.12], [0.38, -0.34, 0.09], [-0.08, 0.42, 0.08]]) {
       ctx.beginPath(); ctx.arc(mx + dx * mr, my + dy * mr, r * mr, 0, 6.283); ctx.fill();
     }
+    ctx.restore();
   }
 
   function hill(baseY, amp, color, seed) {
-    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = 0; x <= W; x += 14) {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(-48, H);
+    for (let x = -48; x <= W + 48; x += 14) {
       const y = baseY + Math.sin(x * 0.004 + seed) * amp + Math.sin(x * 0.011 + seed * 2) * amp * 0.35;
       ctx.lineTo(x, y);
     }
-    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    ctx.lineTo(W + 48, H); ctx.closePath(); ctx.fill();
   }
 
   function drawLand() {
+    ctx.save(); ctx.translate(-parX * 13, -parY * 5);  // hills / trees / cabin layer
     hill(groundY - H * 0.1, 26, "#1b2450", 1.7);          // far hill
     // pine silhouettes
     ctx.fillStyle = "#111a3d";
@@ -171,9 +266,11 @@
       ctx.lineTo(tr.x + tr.w * 0.66, base - tr.h * 0.42);
       ctx.closePath(); ctx.fill();
     }
-    // tiny cabin, warm window
+    // tiny cabin, warm window, chimney
     const cx = W * 0.14, cy = groundY + 6, cw = Math.min(92, W * 0.2), ch = cw * 0.62;
+    chimney = { x: cx + cw * 0.73, y: cy - ch * 1.84 };
     ctx.fillStyle = "#0d1433";
+    ctx.fillRect(cx + cw * 0.66, cy - ch * 1.84, cw * 0.14, ch * 0.56);  // chimney
     ctx.fillRect(cx, cy - ch, cw, ch);
     ctx.beginPath();
     ctx.moveTo(cx - cw * 0.12, cy - ch); ctx.lineTo(cx + cw / 2, cy - ch * 1.72);
@@ -182,6 +279,9 @@
     ctx.beginPath();
     ctx.moveTo(cx - cw * 0.12, cy - ch); ctx.lineTo(cx + cw / 2, cy - ch * 1.72);
     ctx.lineTo(cx + cw * 1.12, cy - ch); ctx.stroke();
+    ctx.beginPath();                                       // snow cap on chimney
+    ctx.moveTo(cx + cw * 0.64, cy - ch * 1.84); ctx.lineTo(cx + cw * 0.82, cy - ch * 1.84);
+    ctx.stroke();
     const flicker = 0.82 + 0.18 * Math.sin(t * 7.3) * Math.sin(t * 3.1);
     const wg = ctx.createRadialGradient(cx + cw / 2, cy - ch * 0.45, 2, cx + cw / 2, cy - ch * 0.45, cw * 0.85);
     wg.addColorStop(0, "rgba(255,196,110," + (0.5 * flicker) + ")");
@@ -195,12 +295,50 @@
     ctx.moveTo(cx + cw / 2, cy - ch * 0.66); ctx.lineTo(cx + cw / 2, cy - ch * 0.24);
     ctx.moveTo(cx + cw * 0.36, cy - ch * 0.45); ctx.lineTo(cx + cw * 0.64, cy - ch * 0.45);
     ctx.stroke();
+    ctx.restore();
 
-    hill(groundY, 15, "#e8eefc", 4.2);                     // snow ground
-    const shade = ctx.createLinearGradient(0, groundY - 26, 0, H);
+    // snow ground — its line rises as snowDepth accumulates, gently burying the cabin base
+    ctx.save(); ctx.translate(-parX * 20, -parY * 7);  // nearest layer
+    const sy = surfaceY();
+    hill(sy, 15, "#e8eefc", 4.2);
+    ctx.strokeStyle = "rgba(255,255,255," + (0.35 + 0.4 * snowDepth / Math.max(1, snowCap())) + ")";
+    ctx.lineWidth = 2; ctx.beginPath();                    // fresh-snow sparkle line
+    for (let x = -48; x <= W + 48; x += 14) {
+      const y = sy + Math.sin(x * 0.004 + 4.2) * 15 + Math.sin(x * 0.011 + 8.4) * 15 * 0.35;
+      if (x === -48) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    const shade = ctx.createLinearGradient(0, sy - 26, 0, H);
     shade.addColorStop(0, "rgba(255,255,255,0)");
     shade.addColorStop(1, "rgba(150,170,230,0.35)");
-    ctx.fillStyle = shade; ctx.fillRect(0, groundY - 26, W, H - groundY + 26);
+    ctx.fillStyle = shade; ctx.fillRect(-48, sy - 26, W + 96, H - sy + 26);
+    ctx.restore();
+  }
+
+  function drawSmoke() {
+    ctx.save(); ctx.translate(-parX * 13, -parY * 5);  // same layer as the cabin
+    for (const p of smoke) {
+      ctx.globalAlpha = Math.max(0, p.life) * 0.20;
+      ctx.fillStyle = "#cfd4ee";
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1; ctx.restore();
+  }
+
+  function drawFireflies() {
+    for (const f of fireflies) {
+      const pulse = 0.5 + 0.5 * Math.sin(t * f.tw * 2 + f.ph);
+      if (f.bokeh) {
+        ctx.globalAlpha = 0.04 + 0.07 * pulse; ctx.fillStyle = "#ffcf9e";
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
+      } else {
+        ctx.globalAlpha = 0.10 + 0.16 * pulse; ctx.fillStyle = "#ffd9a0";
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 3.2, 0, 6.283); ctx.fill();
+        ctx.globalAlpha = 0.35 + 0.6 * pulse; ctx.fillStyle = "#ffe9bd";
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   /* ---------- snow ---------- */
@@ -219,15 +357,68 @@
 
   function step(dt) {
     t += dt;
+    auroraT += dt * (reduced ? 0.12 : 1);
     wind += (windTarget - wind) * Math.min(1, dt * 2.2);
     windTarget *= Math.pow(0.35, dt);                      // gusts fade
     const speed = reduced ? 0.35 : 1;
+    const sy = surfaceY();
+
+    parX += (parTX - parX) * Math.min(1, dt * 3);
+    parY += (parTY - parY) * Math.min(1, dt * 3);
+
+    // snow quietly piles up (faster in a blizzard), capped so it stays subtle
+    snowDepth = Math.min(snowCap(),
+      snowDepth + dt * 0.18 * Math.sqrt(density) * (reduced ? 0.4 : 1));
+
+    // shooting stars, now and then
+    if (!reduced) {
+      meteorTimer -= dt;
+      if (meteorTimer <= 0) {
+        meteorTimer = rand(4.5, 11);
+        if (meteors.length < 3) {
+          const dir = Math.random() < 0.5 ? -1 : 1, sp = rand(420, 680);
+          meteors.push({ x: rand(W * 0.15, W * 0.9), y: rand(H * 0.05, H * 0.3),
+                         vx: dir * sp * 0.82, vy: sp * 0.45,
+                         life: rand(0.9, 1.4), maxLife: 1.4 });
+          meteors[meteors.length - 1].maxLife = meteors[meteors.length - 1].life;
+        }
+      }
+    }
+    for (let i = meteors.length - 1; i >= 0; i--) {
+      const m = meteors[i];
+      m.x += m.vx * dt; m.y += m.vy * dt; m.life -= dt;
+      if (m.life <= 0 || m.y > H * 0.75) meteors.splice(i, 1);
+    }
+
+    // chimney smoke
+    smokeAcc += dt * (reduced ? 1.2 : 5);
+    while (smokeAcc >= 1) {
+      smokeAcc -= 1;
+      if (smoke.length < 42)
+        smoke.push({ x: chimney.x + rand(-2, 2), y: chimney.y - 3,
+                     r: rand(3, 5.5), vy: rand(16, 26), ph: rand(0, 6.28), life: 1 });
+    }
+    for (let i = smoke.length - 1; i >= 0; i--) {
+      const p = smoke[i];
+      p.y -= p.vy * speed * dt;
+      p.x += (wind * 0.14 + Math.sin(t * 0.9 + p.ph) * 7 + 4) * dt;
+      p.r += dt * 7; p.life -= dt / 4.5;
+      if (p.life <= 0) smoke.splice(i, 1);
+    }
+
+    // fireflies / warm bokeh drift
+    for (const f of fireflies) {
+      f.x += (f.vx + Math.sin(t * 0.6 + f.ph) * 9 + wind * 0.05) * dt * speed;
+      f.y += (f.vy + Math.cos(t * 0.5 + f.ph * 1.7) * 6) * dt * speed;
+      if (f.x < -24) f.x = W + 20; else if (f.x > W + 24) f.x = -20;
+      if (f.y < H * 0.3) f.y = H * 0.3; else if (f.y > sy - 8) f.y = sy - 8;
+    }
 
     for (const f of flakes) {
       f.y += f.vy * speed * dt;
       f.x += (Math.sin(t * 0.9 + f.ph) * f.sway * 0.35 + wind * (0.4 + f.r * 0.22)) * dt;
       f.ph += f.spin * dt;
-      if (f.y > groundY + rand(0, 26)) Object.assign(f, makeFlake(false));
+      if (f.y > sy + rand(0, 26)) Object.assign(f, makeFlake(false));
       if (f.x < -40) f.x = W + 30; else if (f.x > W + 40) f.x = -30;
     }
     for (let i = words.length - 1; i >= 0; i--) {
@@ -236,9 +427,9 @@
       w.x += (Math.sin(t * 0.7 + w.ph) * w.sway * 0.32 + wind * 0.55) * dt;
       w.rot += w.vr * dt;
       if (w.x < -90) w.x = W + 70; else if (w.x > W + 90) w.x = -70;
-      if (w.y >= groundY + rand(-4, 30)) {                 // lands: rest, then melt
+      if (w.y >= sy + rand(-4, 30)) {                      // lands: rest, then melt
         settled.push({ text: w.text, x: Math.max(50, Math.min(W - 50, w.x)),
-                       y: groundY + rand(8, Math.max(14, H - groundY - 12)),
+                       y: sy + rand(8, Math.max(14, H - sy - 12)),
                        size: Math.min(w.size, 17), hue: w.hue, life: 1, rot: w.rot * 0.4 });
         if (settled.length > 90) settled.shift();
         words[i] = makeWord(false);
@@ -250,13 +441,15 @@
     }
     for (let i = sparkles.length - 1; i >= 0; i--) {
       const s = sparkles[i];
-      s.life -= dt * 1.4; s.x += s.vx * dt; s.y += s.vy * dt; s.vy -= 14 * dt;
+      s.life -= dt * (s.decay || 1.4);
+      if (s.drag) { const k = Math.exp(-s.drag * dt); s.vx *= k; s.vy *= k; }
+      s.x += s.vx * dt; s.y += s.vy * dt; s.vy += (s.grav !== undefined ? s.grav : -14) * dt;
       if (s.life <= 0) sparkles.splice(i, 1);
     }
   }
 
   function draw() {
-    drawSky(); drawLand();
+    drawSky(); drawLand(); drawSmoke();
 
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     for (const s of settled) {                             // words resting in snow
@@ -269,7 +462,13 @@
     ctx.globalAlpha = 1;
 
     for (const f of flakes) {
-      if (f.crystal) drawCrystal(f.x, f.y, f.r * 3.4, f.ph, f.a);
+      if (f.heart) {
+        ctx.globalAlpha = Math.min(1, f.a + 0.15);
+        ctx.fillStyle = "hsl(335,95%,82%)";
+        ctx.shadowColor = "rgba(255,130,185,0.95)"; ctx.shadowBlur = 13;
+        drawHeart(f.x, f.y, f.r * 2.2, Math.sin(f.ph) * 0.4);
+        ctx.shadowBlur = 0;
+      } else if (f.crystal) drawCrystal(f.x, f.y, f.r * 3.4, f.ph, f.a);
       else {
         ctx.globalAlpha = f.a; ctx.fillStyle = "#ffffff";
         ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
@@ -277,9 +476,27 @@
     }
     ctx.globalAlpha = 1;
 
+    drawFireflies();
+
     for (const w of words) {                               // glowing falling words
       ctx.save(); ctx.translate(w.x, w.y); ctx.rotate(w.rot);
       ctx.font = "700 " + w.size + "px " + FONT;
+      // soft light trail: gradient ribbon above the word…
+      const trailLen = 34 + w.size * 1.6;
+      const tg = ctx.createLinearGradient(0, -trailLen, 0, 0);
+      tg.addColorStop(0, "hsla(" + w.hue + ",95%,75%,0)");
+      tg.addColorStop(1, "hsla(" + w.hue + ",95%,75%,0.26)");
+      ctx.strokeStyle = tg; ctx.lineWidth = Math.max(6, w.size * 0.5); ctx.lineCap = "round";
+      ctx.globalAlpha = w.a;
+      ctx.beginPath(); ctx.moveTo(0, -trailLen); ctx.lineTo(0, -w.size * 0.15); ctx.stroke();
+      // …plus fading afterimages for the big words
+      if (w.size >= 24) {
+        ctx.fillStyle = "hsl(" + w.hue + ",92%,86%)";
+        for (let k = 3; k >= 1; k--) {
+          ctx.globalAlpha = w.a * 0.15 / k;
+          ctx.fillText(w.text, 0, -k * w.size * 0.85);
+        }
+      }
       ctx.shadowColor = "hsla(" + w.hue + ",95%,72%,0.95)";
       ctx.shadowBlur = 14;
       ctx.globalAlpha = w.a;
@@ -293,9 +510,15 @@
     ctx.globalAlpha = 1;
 
     for (const s of sparkles) {
-      ctx.globalAlpha = Math.max(0, s.life);
+      ctx.globalAlpha = Math.max(0, Math.min(1, s.maxLife ? s.life / s.maxLife : s.life));
       ctx.fillStyle = s.c;
-      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
+      if (s.heart) {
+        ctx.shadowColor = "rgba(255,130,185,0.9)"; ctx.shadowBlur = 9;
+        drawHeart(s.x, s.y, s.r * 2.4, 0);
+        ctx.shadowBlur = 0;
+      } else {
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
+      }
     }
     ctx.globalAlpha = 1;
   }
@@ -307,6 +530,9 @@
   }
 
   /* ---------- interaction ---------- */
+  function trimSparkles() {
+    if (sparkles.length > 460) sparkles.splice(0, sparkles.length - 460);
+  }
   function gust(x, y) {
     if (pointer.active && pointer.px > -9000) {
       const dx = x - pointer.px;
@@ -319,16 +545,43 @@
           vx: rand(-26, 26) + wind * 0.3, vy: rand(-34, -6),
           r: rand(0.9, 2.4), life: rand(0.5, 1),
           c: pick(["#ffd7e8", "#ffffff", "#ffe9b8", "#ffc2d9"]) });
-      if (sparkles.length > 260) sparkles.splice(0, sparkles.length - 260);
+      trimSparkles();
     }
   }
-  canvas.addEventListener("pointermove", e => { pointer.active = true; gust(e.clientX, e.clientY); });
+  function heartBurst(x, y) {                              // tap: sparkles bloom into a heart
+    const n = reduced ? 14 : 30;
+    for (let i = 0; i < n; i++) {
+      const th = (i / n) * Math.PI * 2;
+      const hx = 16 * Math.pow(Math.sin(th), 3);
+      const hy = -(13 * Math.cos(th) - 5 * Math.cos(2 * th)
+                 - 2 * Math.cos(3 * th) - Math.cos(4 * th));
+      const scale = rand(2.4, 3.4), life = rand(0.85, 1.25);
+      sparkles.push({ x, y,
+        vx: hx * scale * 1.9 + rand(-8, 8), vy: hy * scale * 1.9 + rand(-8, 8),
+        r: rand(1.2, 2.8), life, maxLife: life, decay: 0.85,
+        drag: 2.6, grav: 26, heart: i % 4 === 0,
+        c: pick(["#ffd7e8", "#ffffff", "#ffe9b8", "#ff9ec4"]) });
+    }
+    trimSparkles();
+  }
+  function aimParallax(x, y) {
+    if (reduced || !W || !H) { parTX = 0; parTY = 0; return; }
+    parTX = Math.max(-1, Math.min(1, (x / W - 0.5) * 2));
+    parTY = Math.max(-1, Math.min(1, (y / H - 0.5) * 2));
+  }
+  canvas.addEventListener("pointermove", e => {
+    pointer.active = true; aimParallax(e.clientX, e.clientY); gust(e.clientX, e.clientY);
+  });
   canvas.addEventListener("pointerdown", e => {
     pointer.active = true; pointer.px = e.clientX;
+    aimParallax(e.clientX, e.clientY);
     windTarget += (e.clientX < W / 2 ? 130 : -130);        // tap: a soft breath of wind
     gust(e.clientX, e.clientY);
+    heartBurst(e.clientX, e.clientY);
   });
-  canvas.addEventListener("pointerleave", () => { pointer.active = false; pointer.px = -9999; });
+  const release = () => { pointer.active = false; pointer.px = -9999; parTX = 0; parTY = 0; };
+  canvas.addEventListener("pointerleave", release);
+  canvas.addEventListener("pointercancel", release);
   canvas.addEventListener("pointerup", () => { pointer.px = -9999; });
 
   document.getElementById("more").addEventListener("click", () => {

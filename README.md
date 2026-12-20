@@ -22,18 +22,22 @@ parametric curves, a green word-stem grows, and the whole bloom reflects
 in a glossy mirror below. **“Bloom again”** replays it; drag for parallax.
 
 ### ✍️ [Portrait of Words](portrait-of-words.html)
-A portrait rewritten in tiny words (BenCraft-IO, LIMITLESS, species names,
-Ruhi…). It starts in grayscale; wherever your mouse or finger moves, the
-words take back their colour and float. A built-in portrait is drawn in
-code, so it works with no photo — or tap **“Use my photo”** to load your
-own. Photos are processed **only on your device** and are never uploaded.
+A pixelated word mosaic: load a photo and it is auto-pixelated into a grid
+of tiny love phrases — "love you", "miss you", "don't leave me",
+"forever yours", "তুমি আমার", "ভালোবাসি" — each cell coloured by the
+photo's own pixel colour. A slider adjusts pixel size (coarse ↔ fine),
+mouse/touch magnifies nearby words, and **Download PNG** saves the mosaic.
+A built-in portrait is drawn in code, so it works with no photo. Photos are
+processed **only on your device** and are never uploaded.
 
 ### ❄️ [I Love You Snow](i-love-you-snow.html)
 “I love you” snowing gently in nine languages (আমি তোমাকে ভালোবাসি,
 Je t'aime, Te amo, 愛してる, 사랑해, Ich liebe dich…) among thousands of
 snowflakes over a moonlit night — pine silhouettes, snowy hills, and a
 tiny cabin with a warm window. Words land in the snow, rest a while, then
-melt away. Move your mouse or finger to stir a gentle gust with sparkles;
+melt away. Aurora ribbons ripple overhead, shooting stars streak by, heart
+snowflakes drift down, chimney smoke curls from the cabin, and the snow
+visibly piles up. Move to stir a gust, tap for a heart burst of sparkles;
 **“Let it snow more”** thickens the snowfall.
 
 ## How to run
