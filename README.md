@@ -1,9 +1,9 @@
-# BenCraft Reels 🌿
+# BenCraft Garden 🌿
 
 Three original single-file creative-coding pieces by **BenCraft-IO** —
 botany, code, and a little bit of light.
 
-> Original work by BenCraft-IO, inspired by creative-coding reels.
+> Original work by BenCraft-IO, inspired by creative coding.
 > No code, text, or assets were copied from any other project.
 
 ## The pieces
@@ -52,6 +52,6 @@ sequence plays from the beginning, or tap “Bloom again” to restart it.
 
 ## Credits
 
-Original work by **BenCraft-IO**, inspired by creative-coding reels.
+Original work by **BenCraft-IO**, inspired by creative coding.
 
 Two curious minds, endless possibilities. 🥹✨
