@@ -6,7 +6,7 @@
 <meta name="description" content="Wishly by BenCraft-IO — create beautiful animated greeting wishes and download them as a single HTML file.">
 <meta name="theme-color" content="#3b1155">
 <title>Wishly by BenCraft-IO — Create a wish they'll keep</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=20261220b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%8C%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -22,10 +22,19 @@
     <a href="#templates">Templates</a>
     <a href="#how">How it works</a>
     <a class="nav-cta" href="#creator">Create</a>
+    <button type="button" class="btn btn-reset nav-reset" id="resetBtnHeader" aria-label="Reset everything and delete all saved Wishly data from this browser">🧹 Reset</button>
   </nav>
 </header>
 
 <main id="top">
+  <section class="saved-draft-banner" id="savedDraftBanner" role="region" aria-labelledby="savedDraftBannerText" hidden>
+    <p id="savedDraftBannerText"><strong>💾 Saved draft found</strong> — continue where you left off, or reset everything and delete it from this browser.</p>
+    <div class="saved-draft-actions">
+      <button type="button" class="btn btn-soft" id="continueDraftBtn">Continue draft</button>
+      <button type="button" class="btn btn-reset" id="resetBannerBtn">🧹 Reset everything</button>
+    </div>
+  </section>
+
   <!-- ============ LANDING / HERO ============ -->
   <section class="hero" aria-labelledby="heroTitle">
     <div class="hero-copy">
@@ -309,9 +318,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="js/themes.js" defer></script>
-<script src="js/storage.js" defer></script>
-<script src="js/export.js" defer></script>
-<script src="js/app.js" defer></script>
+<script src="js/themes.js?v=20261220b" defer></script>
+<script src="js/storage.js?v=20261220b" defer></script>
+<script src="js/export.js?v=20261220b" defer></script>
+<script src="js/app.js?v=20261220b" defer></script>
 </body>
 </html>

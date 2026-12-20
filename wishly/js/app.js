@@ -1076,6 +1076,27 @@
   }
 
   /* ---------- reset everything + privacy mode ---------- */
+  function hideSavedDraftBanner() {
+    var banner = $('savedDraftBanner');
+    if (banner) banner.hidden = true;
+  }
+  function showSavedDraftBanner(photoCount) {
+    var banner = $('savedDraftBanner');
+    var text = $('savedDraftBannerText');
+    if (!banner || !text) return;
+    var photos = photoCount
+      ? photoCount + ' photo' + (photoCount === 1 ? '' : 's')
+      : 'no photos';
+    text.innerHTML = '<strong>💾 Saved draft found (' + photos + ')</strong> — ' +
+      'continue where you left off, or reset everything and delete it from this browser.';
+    banner.hidden = false;
+  }
+  function continueSavedDraft() {
+    hideSavedDraftBanner();
+    var creator = $('creator');
+    if (creator) creator.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+    toast('💾 Continuing your saved draft.');
+  }
   function openReset() {
     lastFocus = document.activeElement;
     $('resetModal').hidden = false;
@@ -1089,6 +1110,7 @@
   }
   function resetEverything() {
     closeReset();
+    hideSavedDraftBanner();
     clearTimeout(saveTimer); // a pending autosave must not resurrect the draft
     state = defaultState();
     images = [];
@@ -1120,6 +1142,7 @@
     if (s && typeof s.setSessionOnly === 'function') s.setSessionOnly(sessionOnly);
     clearTimeout(saveTimer);
     if (sessionOnly) {
+      hideSavedDraftBanner();
       /* Delete already-saved copies, keep current work in memory only. */
       var sessionImages = images.slice();
       var job = (s && typeof s.clearPersisted === 'function')
@@ -1289,10 +1312,12 @@
     $('randomWishBtn').addEventListener('click', function () { randomWish('en'); });
     $('randomWishBnBtn').addEventListener('click', function () { randomWish('bn'); });
     $('privacyToggle').addEventListener('change', function (e) { setPrivacyMode(e.target.checked); });
-    ['resetBtn', 'resetBtnTop', 'resetBtnFooter'].forEach(function (id) {
+    ['resetBtnHeader', 'resetBannerBtn', 'resetBtn', 'resetBtnTop', 'resetBtnFooter'].forEach(function (id) {
       var b = $(id);
       if (b) b.addEventListener('click', openReset);
     });
+    var continueDraftBtn = $('continueDraftBtn');
+    if (continueDraftBtn) continueDraftBtn.addEventListener('click', continueSavedDraft);
     $('resetCancelBtn').addEventListener('click', closeReset);
     $('resetConfirmBtn').addEventListener('click', resetEverything);
     $('resetModal').addEventListener('click', function (e) { if (e.target === this) closeReset(); });
@@ -1348,8 +1373,9 @@
     var imagesP = typeof s.getImages === 'function' ? safeCall(s.getImages.bind(s)) : Promise.resolve(null);
     Promise.all([draftP, imagesP]).then(function (results) {
       var saved = results[0], savedImages = results[1];
+      var hasSavedDraft = !!(saved && typeof saved === 'object' && Object.keys(saved).length);
       var restored = false;
-      if (saved && typeof saved === 'object' && (saved.headline || saved.message || saved.recipient)) {
+      if (hasSavedDraft) {
         mergeState(saved);
         restored = true;
       }
@@ -1359,6 +1385,7 @@
       }
       if (restored) {
         buildNotes(); buildThumbs(); syncForm(); renderPreview(); refreshEmptyHints();
+        showSavedDraftBanner(images.length);
         $('draftStatus').textContent = images.length
           ? '💾 Draft restored (including ' + images.length + ' photo' + (images.length === 1 ? '' : 's') +
             ' saved on this device) — tap Reset everything to start fresh.'
