@@ -20,7 +20,10 @@ Made by **BenCraft-IO**.
   opens in any browser. It makes **zero network requests**.
 - Your draft auto-saves in the browser (text in `localStorage`, photos in
   IndexedDB), so closing the tab doesn't lose your work. Nothing ever
-  leaves your device until you send the file yourself.
+  leaves your device until you send the file yourself. Photos are site
+  data, so clearing browser cache/history does **not** remove them —
+  use the ✕ on a photo, **Remove all photos**, or **Clear draft**
+  (which deletes the text and the photos) inside Wishly.
 
 ## Themes
 
@@ -72,7 +75,7 @@ WishlyThemes.getOccasion(id)   // occasion object (falls back to first occasion)
 // storage.js
 WishlyStorage.saveDraft(state)           // localStorage 'wishly-draft-v1', images stripped
 WishlyStorage.loadDraft()                // -> state | null
-WishlyStorage.clearDraft()
+await WishlyStorage.clearDraft()        // deletes draft text AND IndexedDB photos
 await WishlyStorage.saveImage(id, blobOrDataUrl)  // IndexedDB 'wishly-db' / 'images'
 await WishlyStorage.getImages()                   // -> [{id, dataUrl}]
 await WishlyStorage.deleteImage(id)

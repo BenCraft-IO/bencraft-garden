@@ -64,10 +64,15 @@
     return memoryDraft ? JSON.parse(JSON.stringify(memoryDraft)) : null;
   }
 
+  /* Clearing a draft means ALL of it: the localStorage text AND the
+     IndexedDB photos. (Photos survive a browser cache/history clear —
+     they are site data — so this is the reliable way to remove them.)
+     Returns a promise that resolves once the photo store is cleared. */
   function clearDraft() {
     memoryDraft = null;
     var s = ls();
     if (s) { try { s.removeItem(DRAFT_KEY); } catch (e) {} }
+    return clearImages();
   }
 
   /* ---------- images (IndexedDB, in-memory fallback) ---------- */
@@ -168,25 +173,31 @@
       .catch(function () { return sorted(Array.from(memoryImages.values())); });
   }
 
+  /* Resolve true only when the delete really landed: either the
+     IndexedDB transaction completed, or IndexedDB is unavailable and
+     the in-memory copy (already removed above) was the only copy. */
+  function deleteLanded() { return !global.indexedDB || idbBroken; }
+
   function deleteImage(id) {
     var key = String(id);
     memoryImages.delete(key);
     return tx('readwrite', function (store) { return store.delete(key); })
       .then(function () { return true; })
-      .catch(function () { return true; });
+      .catch(function () { return deleteLanded(); });
   }
 
   function clearImages() {
     memoryImages.clear();
     return tx('readwrite', function (store) { return store.clear(); })
       .then(function () { return true; })
-      .catch(function () { return true; });
+      .catch(function () { return deleteLanded(); });
   }
 
   global.WishlyStorage = {
     saveDraft: saveDraft,
     loadDraft: loadDraft,
     clearDraft: clearDraft,
+    clearAll: clearDraft,
     saveImage: saveImage,
     getImages: getImages,
     deleteImage: deleteImage,

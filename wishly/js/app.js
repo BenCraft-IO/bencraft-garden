@@ -635,13 +635,16 @@
       t.appendChild(im);
       var rm = el('button', null, '✕');
       rm.type = 'button';
+      rm.title = 'Remove this photo';
       rm.setAttribute('aria-label', 'Remove photo ' + (idx + 1));
       rm.addEventListener('click', function () { removeImage(idx); });
       t.appendChild(rm);
       row.appendChild(t);
     });
+    var removeAllBtn = $('removeAllPhotosBtn');
+    if (removeAllBtn) removeAllBtn.hidden = images.length === 0;
     $('imageHint').textContent = images.length
-      ? images.length + ' of ' + MAX_IMAGES + ' photos added. They are embedded into your downloaded file.'
+      ? images.length + ' of ' + MAX_IMAGES + ' photos added — saved on this device with your draft (tap ✕ to remove). Embedded into your downloaded file.'
       : 'Up to ' + MAX_IMAGES + ' photos. They are embedded into your downloaded file.';
   }
 
@@ -786,8 +789,28 @@
     var img = images[idx];
     images.splice(idx, 1);
     var s = storage();
-    if (s && typeof s.deleteImage === 'function' && img) safeCall(s.deleteImage.bind(s), img.id);
+    var done = (s && typeof s.deleteImage === 'function' && img)
+      ? safeCall(s.deleteImage.bind(s), img.id) : Promise.resolve(true);
     buildThumbs(); update();
+    done.then(function (ok) {
+      toast(ok === false
+        ? 'Photo removed from the preview, but this browser would not delete its saved copy — try Clear draft.'
+        : '🗑️ Photo removed from this device.');
+    });
+  }
+
+  function removeAllPhotos() {
+    if (!images.length) return;
+    images = [];
+    var s = storage();
+    var done = (s && typeof s.clearImages === 'function')
+      ? safeCall(s.clearImages.bind(s)) : Promise.resolve(true);
+    buildThumbs(); update();
+    done.then(function (ok) {
+      toast(ok === false
+        ? 'Photos removed from the preview, but this browser would not delete the saved copies — try Clear draft.'
+        : '🗑️ All photos removed from this device.');
+    });
   }
 
   /* ---------- overlays & modal ---------- */
@@ -924,17 +947,26 @@
     clearTimeout(clearTimer);
     clearArmed = false;
     btn.textContent = 'Clear draft';
+    /* Cancel any pending autosave, and do NOT call update() below —
+       it would re-save the fresh default state as a new "draft",
+       which then "restores" on the next visit. */
+    clearTimeout(saveTimer);
     state = defaultState();
     images = [];
     previewOpened = false;
     var s = storage();
+    var jobs = [];
     if (s) {
-      if (typeof s.clearDraft === 'function') safeCall(s.clearDraft.bind(s));
-      if (typeof s.clearImages === 'function') safeCall(s.clearImages.bind(s));
+      if (typeof s.clearDraft === 'function') jobs.push(safeCall(s.clearDraft.bind(s)));
+      if (typeof s.clearImages === 'function') jobs.push(safeCall(s.clearImages.bind(s)));
     }
-    buildNotes(); buildThumbs(); syncForm(); update();
+    buildNotes(); buildThumbs(); syncForm(); renderPreview();
     $('draftStatus').textContent = 'Draft cleared. A fresh canvas awaits ✨';
-    toast('🧹 Draft and photos cleared from this device.');
+    Promise.all(jobs).then(function (results) {
+      toast(results.indexOf(false) !== -1
+        ? 'Draft cleared, but this browser would not delete the saved photos — clear site data for this page in browser settings.'
+        : '🧹 Draft and photos cleared from this device.');
+    });
   }
 
   /* ---------- wire events ---------- */
@@ -1017,6 +1049,8 @@
     $('shareBtn').addEventListener('click', share);
     $('copyBtn').addEventListener('click', copyMessage);
     $('clearDraftBtn').addEventListener('click', clearAll);
+    var removeAllBtn = $('removeAllPhotosBtn');
+    if (removeAllBtn) removeAllBtn.addEventListener('click', removeAllPhotos);
   }
 
   /* ---------- init / restore ---------- */
@@ -1052,7 +1086,10 @@
       }
       if (restored) {
         buildNotes(); buildThumbs(); syncForm(); renderPreview();
-        $('draftStatus').textContent = '💾 Draft restored from this device — welcome back!';
+        $('draftStatus').textContent = images.length
+          ? '💾 Draft restored (including ' + images.length + ' photo' + (images.length === 1 ? '' : 's') +
+            ' saved on this device) — tap Clear draft to start fresh.'
+          : '💾 Draft restored from this device — tap Clear draft to start fresh.';
       } else {
         $('draftStatus').textContent = 'Your draft autosaves on this device as you type.';
       }
