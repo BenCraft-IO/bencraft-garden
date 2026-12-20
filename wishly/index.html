@@ -6,7 +6,7 @@
 <meta name="description" content="Wishly by BenCraft-IO — create beautiful animated greeting wishes and download them as a single HTML file.">
 <meta name="theme-color" content="#3b1155">
 <title>Wishly by BenCraft-IO — Create a wish they'll keep</title>
-<link rel="stylesheet" href="css/style.css?v=20261220b">
+<link rel="stylesheet" href="css/style.css?v=20261220c">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%8C%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -159,6 +159,36 @@
           <div class="wish-tools">
             <button type="button" class="btn btn-soft btn-sm" id="randomWishBtn">🎲 Surprise me with a wish</button>
             <button type="button" class="btn btn-soft btn-sm" id="randomWishBnBtn">🎲 বাংলা শুভেচ্ছা</button>
+          </div>
+
+          <div class="wish-generator" id="wishGenerator">
+            <div class="wish-gen-head">
+              <h3>🎲 Random Wish Generator</h3>
+              <p>Pick a category — love, work, birthday, sorry, miss you and more — in English, বাংলা, or both.</p>
+            </div>
+            <div class="wish-cat-chips" id="wishCategoryChips" role="group" aria-label="Wish category"></div>
+            <div class="wish-gen-row">
+              <div class="wish-lang-toggle" id="wishLangToggle" role="group" aria-label="Wish language">
+                <button type="button" class="wish-lang-btn is-active" data-wish-lang="en" aria-pressed="true">English</button>
+                <button type="button" class="wish-lang-btn" data-wish-lang="bn" aria-pressed="false">বাংলা</button>
+                <button type="button" class="wish-lang-btn" data-wish-lang="both" aria-pressed="false">Both</button>
+              </div>
+              <button type="button" class="btn btn-primary" id="wishGenerateBtn">🎲 Generate</button>
+            </div>
+            <div class="wish-result" id="wishResult" aria-live="polite">
+              <p class="wish-result-empty">✨ Your random wish will appear here. Tap Generate!</p>
+            </div>
+            <div class="wish-result-actions">
+              <button type="button" class="btn btn-soft btn-sm" id="wishUseBtn" disabled>💌 Use in card</button>
+              <button type="button" class="btn btn-soft btn-sm" id="wishCopyBtn" disabled>⧉ Copy</button>
+              <button type="button" class="btn btn-soft btn-sm" id="wishFavBtn" disabled aria-pressed="false">♡ Favourite</button>
+            </div>
+            <div class="wish-favs">
+              <h4>♡ Favourite wishes <span class="wish-fav-count" id="wishFavCount"></span></h4>
+              <p class="empty-hint" id="wishFavEmpty">No favourites yet — generate a wish you love and tap ♡ Favourite to keep it here.</p>
+              <ul class="wish-fav-list" id="wishFavList"></ul>
+              <p class="field-hint" id="wishFavHint">Favourites are kept on this device only. In 🔒 privacy mode they stay in memory and are never saved.</p>
+            </div>
           </div>
           <div class="sticker-row" id="stickerRow" role="group" aria-label="Insert a sticker into your message"></div>
           <label class="field">
@@ -318,9 +348,10 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="js/themes.js?v=20261220b" defer></script>
-<script src="js/storage.js?v=20261220b" defer></script>
-<script src="js/export.js?v=20261220b" defer></script>
-<script src="js/app.js?v=20261220b" defer></script>
+<script src="js/themes.js?v=20261220c" defer></script>
+<script src="js/storage.js?v=20261220c" defer></script>
+<script src="js/export.js?v=20261220c" defer></script>
+<script src="js/wishes.js?v=20261220c" defer></script>
+<script src="js/app.js?v=20261220c" defer></script>
 </body>
 </html>

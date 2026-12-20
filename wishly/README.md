@@ -28,8 +28,15 @@ Made by **BenCraft-IO**.
 - **🔒 Privacy mode** ("Don't save my draft"): session-only — Wishly
   writes nothing to `localStorage` or IndexedDB at all, deletes any
   previously saved copies, and your work vanishes when the tab closes.
-- Fun tools: **🎲 random wish generator** (English + বাংলা, per
-  occasion), a sticker row that inserts at your cursor, an autosave
+- Fun tools: **🎲 category random wish generator** — 15 categories
+  (Love, Birthday, Anniversary, Friendship, Work & Career, Eid,
+  Congratulations, Thank You, Good Luck, Get Well, New Year,
+  Apology/Sorry, Miss You, Good Morning, Good Night), each with
+  8+ English and 5+ বাংলা wishes; English / বাংলা / Both toggle,
+  copy, use-in-card, and ♡ favourite wishes (saved on-device only,
+  memory-only in privacy mode, wiped by Reset). The original
+  one-tap occasion wish buttons still work too. Plus a sticker row
+  that inserts at your cursor, an autosave
   indicator, a confetti celebration on download, and keyboard
   shortcuts (`Ctrl/⌘+S` download, `Ctrl/⌘+Enter` fullscreen preview).
 - Friendly **4-step creator** (1 Occasion & Theme → 2 Words →

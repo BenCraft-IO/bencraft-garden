@@ -38,65 +38,10 @@
   ];
   var MAX_IMAGES = 8;
   var STICKERS = ['💗','🌸','🎂','✨','🎁','🌙','🍀','💐','⭐','🎉','🕊️','🌈','🧸','🍰','💌','🔥'];
-  /* Random wish bank — English + Bangla, per occasion */
-  var WISH_BANK = {
-    birthday: { en: [
-      'May this year bring you closer to every dream you whispered to the stars. Happy Birthday!',
-      'Another year of you in the world — and the world is better for it. Have the happiest birthday!',
-      'Cake, laughter, and people who love you: may your day overflow with all three.'],
-      bn: ['জন্মদিনের অনেক অনেক শুভেচ্ছা! তোমার জীবন হোক হাসি, সুখ আর সাফল্যে ভরা। 🎂',
-      'আজকের দিনটা তোমার মতোই সুন্দর হোক। শুভ জন্মদিন! নতুন বছরটা নিয়ে আসুক সব স্বপ্নের পূরণ।',
-      'তুমি পৃথিবীতে এসেছিলে বলেই পৃথিবীটা একটু বেশি সুন্দর। শুভ জন্মদিন! 💗'] },
-    love: { en: [
-      'You are my favourite hello and my hardest goodbye. I love you, today and always.',
-      'In a world of billions, my heart found you — and it chooses you every single day.',
-      'Loving you is the easiest thing I have ever done.'],
-      bn: ['তুমি আমার প্রতিদিনের সবচেয়ে সুন্দর মুহূর্ত। ভালোবাসি তোমাকে, আজীবন। 💗',
-      'কোটি মানুষের ভিড়ে আমার হৃদয় তোমাকেই বেছে নিয়েছে — প্রতিদিন, প্রতিক্ষণ।',
-      'তোমার হাসিতেই আমার পৃথিবী। ভালোবাসা রইলো অন্তহীন।'] },
-    friendship: { en: [
-      'Good friends are like stars — you do not always see them, but you know they are there. Thank you for always being there.',
-      'Life gave me many things, but a friend like you is the best of them.',
-      'Here is to the laughs we cannot explain and the memories we will never forget.'],
-      bn: ['বন্ধু মানে শুধু পাশে থাকা নয়, মন থেকে পাশে থাকা। তুমি ঠিক তেমনই একজন। 🤝',
-      'জীবনে অনেক কিছু পেয়েছি, কিন্তু তোমার মতো বন্ধু পাওয়াটাই সবচেয়ে বড় পাওয়া।',
-      'হাসি, আড্ডা আর অজস্র স্মৃতির জন্য ধন্যবাদ, বন্ধু।'] },
-    anniversary: { en: [
-      'Another year, another chapter of us — and I would still choose you in every lifetime.',
-      'Happy anniversary to the person who makes forever sound too short.',
-      'Our story is my favourite. Thank you for writing it with me, every day.'],
-      bn: ['আরেকটা বছর, আরেকটা অধ্যায় আমাদের গল্পের। প্রতিটি জন্মে তোমাকেই চাই। 💍',
-      'শুভ বিবাহবার্ষিকী! তুমি পাশে থাকলে চিরকালটাও ছোট মনে হয়।',
-      'আমাদের গল্পটাই আমার সবচেয়ে প্রিয়। প্রতিদিনের জন্য ধন্যবাদ।'] },
-    eid: { en: [
-      'Eid Mubarak! May Allah fill your home with peace, your heart with gratitude, and your table with loved ones.',
-      'Wishing you an Eid full of blessings, sweet moments, and answered duas. Eid Mubarak!',
-      'May the joy of Eid stay with you long after the moon has set. Eid Mubarak!'],
-      bn: ['ঈদ মোবারক! আল্লাহ তোমার জীবন ভরে দিন শান্তি, বরকত আর প্রিয়জনদের ভালোবাসায়। 🌙',
-      'তোমার সব দোয়া কবুল হোক। ঈদের আনন্দ থাকুক সারা বছর জুড়ে। ঈদ মোবারক!',
-      'চাঁদের হাসির মতোই উজ্জ্বল হোক তোমার ঈদ। ঈদ মোবারক!'] },
-    congratulations: { en: [
-      'You did it — and you made it look easy. Congratulations on this amazing achievement!',
-      'Hard work, heart, and courage: you brought all three. So proud of you!',
-      'This is only the beginning. Congratulations, and onward to even greater things!'],
-      bn: ['অভিনন্দন! তোমার পরিশ্রম আর মেধার ফল আজ সবার সামনে। আমরা গর্বিত! 🎉',
-      'তুমি পেরেছো! এই সাফল্য তোমার প্রাপ্য ছিল। অনেক অনেক অভিনন্দন।',
-      'এটা তো শুধু শুরু — সামনে আরও বড় সাফল্য অপেক্ষা করছে। অভিনন্দন!'] },
-    'thank-you': { en: [
-      'Thank you — for your kindness, your time, and your heart. It meant more than you know.',
-      'Some people make the world softer just by being in it. Thank you for being one of them.',
-      'Words are small, but my gratitude is not. Thank you, truly.'],
-      bn: ['ধন্যবাদ — তোমার দয়া, সময় আর আন্তরিকতার জন্য। এটা আমার কাছে অনেক বড়। 🙏',
-      'কিছু মানুষ পৃথিবীটাকে নরম করে দেয় শুধু থাকলেই। তুমি তাদের একজন। ধন্যবাদ।',
-      'কথা ছোট, কিন্তু কৃতজ্ঞতা অনেক বড়। মন থেকে ধন্যবাদ।'] },
-    'good-luck': { en: [
-      'Good luck! You have prepared, you are ready — now go shine.',
-      'Luck favours the brave, and you are one of the bravest I know. You have got this!',
-      'Sending you all my luck and belief. Go show them what you can do!'],
-      bn: ['শুভকামনা রইলো! তুমি প্রস্তুত, এখন শুধু নিজের সেরাটা দাও। 🍀',
-      'ভাগ্য সাহসীদের পক্ষে থাকে — আর তুমি তাদেরই একজন। তুমি পারবেই!',
-      'আমার সব শুভকামনা তোমার সাথে। এগিয়ে যাও, জয় তোমারই হবে!'] }
-  };
+  /* Random wish bank lives in js/wishes.js (window.WishlyWishes):
+     15 categories x English + Bangla, independent of card occasion. */
+  var WISH_CATEGORIES = (window.WishlyWishes && window.WishlyWishes.CATEGORIES) || [];
+  var FAV_WISH_KEY = 'wishly-favourite-wishes-v1';
 
   /* ---------- normalize theme / occasion data from WishlyThemes ---------- */
   function asArray(data) {
@@ -201,6 +146,10 @@
   var sessionOnly = false;      // privacy mode: nothing written to browser storage
   var lastWishKey = '';         // avoid repeating the same random wish
   var lastTextField = null;     // sticker insertion target
+  var wishCategory = 'birthday'; // generator category (independent of occasion)
+  var wishLang = 'en';           // 'en' | 'bn' | 'both'
+  var currentWish = null;        // {category, lang, text, key}
+  var favouriteWishes = [];      // [{category, lang, text}] — memory; persisted only outside privacy mode
 
   function mergeState(saved) {
     if (!saved || typeof saved !== 'object') return;
@@ -945,19 +894,186 @@
     setTimeout(function () { wrap.remove(); }, 3900);
   }
 
-  function randomWish(lang) {
-    var bank = WISH_BANK[state.occasion] || WISH_BANK.birthday;
-    var list = bank[lang] || bank.en;
-    var idx = Math.floor(Math.random() * list.length);
-    var key = state.occasion + ':' + lang + ':' + idx;
-    if (list.length > 1 && key === lastWishKey) idx = (idx + 1) % list.length;
-    lastWishKey = state.occasion + ':' + lang + ':' + idx;
-    state.message = list[idx];
+  /* ---------- category random wish generator ---------- */
+  function wishCategoryMeta(id) {
+    if (window.WishlyWishes) return window.WishlyWishes.getCategory(id);
+    return { id: id, label: id, bnLabel: id, emoji: '✨' };
+  }
+  function buildWishGenerator() {
+    var wrap = $('wishCategoryChips');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    if (!WISH_CATEGORIES.length) {
+      wrap.appendChild(el('p', 'field-hint', 'Wish bank unavailable right now.'));
+      return;
+    }
+    WISH_CATEGORIES.forEach(function (cat) {
+      var b = el('button', 'wish-cat-chip', cat.emoji + ' ' + cat.label);
+      b.type = 'button';
+      b.dataset.wishCategory = cat.id;
+      b.setAttribute('aria-pressed', String(wishCategory === cat.id));
+      b.title = cat.label + ' · ' + cat.bnLabel;
+      b.addEventListener('click', function () { selectWishCategory(cat.id); });
+      wrap.appendChild(b);
+    });
+    syncWishGenerator();
+    renderFavouriteWishes();
+  }
+  function selectWishCategory(id) {
+    wishCategory = id;
+    syncWishGenerator();
+  }
+  function setWishLang(lang) {
+    wishLang = (lang === 'bn' || lang === 'both') ? lang : 'en';
+    syncWishGenerator();
+  }
+  function syncWishGenerator() {
+    var wrap = $('wishCategoryChips');
+    if (wrap) Array.prototype.forEach.call(wrap.children, function (chip) {
+      if (chip.dataset) chip.setAttribute('aria-pressed', String(chip.dataset.wishCategory === wishCategory));
+    });
+    var toggle = $('wishLangToggle');
+    if (toggle) Array.prototype.forEach.call(toggle.children, function (btn) {
+      var active = btn.dataset.wishLang === wishLang;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    var favBtn = $('wishFavBtn');
+    if (favBtn) {
+      var isFav = !!(currentWish && isFavouriteWish(currentWish));
+      favBtn.textContent = isFav ? '♥ Favourited' : '♡ Favourite';
+      favBtn.setAttribute('aria-pressed', String(isFav));
+    }
+  }
+  function generateWish() {
+    if (!window.WishlyWishes) { toast('🎲 Wish generator is unavailable right now.'); return null; }
+    currentWish = window.WishlyWishes.pick(wishCategory, wishLang, lastWishKey);
+    lastWishKey = currentWish.key;
+    renderCurrentWish();
+    burst($('phoneScreen'));
+    return currentWish;
+  }
+  function renderCurrentWish() {
+    var box = $('wishResult');
+    if (!box) return;
+    box.innerHTML = '';
+    if (!currentWish) {
+      box.appendChild(el('p', 'wish-result-empty', '✨ Your random wish will appear here. Tap Generate!'));
+    } else {
+      var meta = wishCategoryMeta(currentWish.category);
+      var langName = currentWish.lang === 'bn' ? 'বাংলা' : currentWish.lang === 'both' ? 'English + বাংলা' : 'English';
+      box.appendChild(el('p', 'wish-result-meta', meta.emoji + ' ' + meta.label + ' · ' + langName));
+      currentWish.text.split('\n\n').forEach(function (para) {
+        box.appendChild(el('p', 'wish-result-text', para));
+      });
+      box.classList.remove('wish-pop'); void box.offsetWidth; box.classList.add('wish-pop');
+    }
+    ['wishUseBtn', 'wishCopyBtn', 'wishFavBtn'].forEach(function (id) {
+      var b = $(id); if (b) b.disabled = !currentWish;
+    });
+    syncWishGenerator();
+  }
+  function useWishInCard(wish) {
+    var w = wish || currentWish;
+    if (!w) { toast('🎲 Generate a wish first!'); return; }
+    state.message = w.text.slice(0, 1200);
     $('messageInput').value = state.message;
     updateCharCount();
     update();
     burst($('phoneScreen'));
-    toast(lang === 'bn' ? '🎲 বাংলা শুভেচ্ছা বসানো হয়েছে — চাইলে বদলে নাও!' : '🎲 A wish appeared! Edit it to make it yours.');
+    toast('💌 Wish added to your card — edit it to make it yours.');
+  }
+  function copyWishText(text) {
+    var done = function () { toast('⧉ Wish copied — paste it anywhere.'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { legacyCopy(text, done); });
+    } else legacyCopy(text, done);
+  }
+  function isFavouriteWish(w) {
+    return favouriteWishes.some(function (f) { return f.text === w.text && f.category === w.category; });
+  }
+  function persistFavouriteWishes() {
+    if (sessionOnly) return; // privacy mode: favourites live in memory only, never saved
+    try { window.localStorage.setItem(FAV_WISH_KEY, JSON.stringify(favouriteWishes)); } catch (e) { /* storage unavailable */ }
+  }
+  function loadFavouriteWishes() {
+    if (sessionOnly) return;
+    try {
+      var raw = window.localStorage.getItem(FAV_WISH_KEY);
+      var parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) {
+        favouriteWishes = parsed.filter(function (f) {
+          return f && typeof f.text === 'string' && f.text.trim();
+        }).map(function (f) {
+          return { category: String(f.category || 'love'), lang: String(f.lang || 'en'), text: f.text };
+        }).slice(0, 50);
+      }
+    } catch (e) { favouriteWishes = []; }
+  }
+  function toggleFavouriteWish() {
+    if (!currentWish) return;
+    if (isFavouriteWish(currentWish)) {
+      favouriteWishes = favouriteWishes.filter(function (f) {
+        return !(f.text === currentWish.text && f.category === currentWish.category);
+      });
+      toast('♡ Removed from favourites.');
+    } else {
+      favouriteWishes.unshift({ category: currentWish.category, lang: currentWish.lang, text: currentWish.text });
+      favouriteWishes = favouriteWishes.slice(0, 50);
+      toast(sessionOnly ? '♥ Saved for this session only (privacy mode).' : '♥ Saved to your favourite wishes.');
+    }
+    persistFavouriteWishes();
+    renderFavouriteWishes();
+    syncWishGenerator();
+  }
+  function renderFavouriteWishes() {
+    var list = $('wishFavList');
+    if (!list) return;
+    list.innerHTML = '';
+    var empty = $('wishFavEmpty');
+    if (empty) empty.hidden = favouriteWishes.length > 0;
+    var count = $('wishFavCount');
+    if (count) count.textContent = favouriteWishes.length ? '(' + favouriteWishes.length + ')' : '';
+    favouriteWishes.forEach(function (fav, i) {
+      var meta = wishCategoryMeta(fav.category);
+      var li = el('li', 'wish-fav-item');
+      li.appendChild(el('p', 'wish-result-meta', meta.emoji + ' ' + meta.label));
+      fav.text.split('\n\n').forEach(function (para) { li.appendChild(el('p', 'wish-fav-text', para)); });
+      var actions = el('div', 'wish-fav-actions');
+      var use = el('button', 'btn btn-soft btn-sm', '💌 Use');
+      use.type = 'button';
+      use.addEventListener('click', function () { useWishInCard(fav); });
+      var copy = el('button', 'btn btn-soft btn-sm', '⧉ Copy');
+      copy.type = 'button';
+      copy.addEventListener('click', function () { copyWishText(fav.text); });
+      var remove = el('button', 'btn btn-danger-ghost btn-sm', '✕ Remove');
+      remove.type = 'button';
+      remove.setAttribute('aria-label', 'Remove this favourite wish');
+      remove.addEventListener('click', function () {
+        favouriteWishes.splice(i, 1);
+        persistFavouriteWishes();
+        renderFavouriteWishes();
+        syncWishGenerator();
+        toast('♡ Favourite removed.');
+      });
+      actions.appendChild(use); actions.appendChild(copy); actions.appendChild(remove);
+      li.appendChild(actions);
+      list.appendChild(li);
+    });
+  }
+
+  /* Quick buttons kept from the original generator: one tap fills the
+     card message with a wish for the current occasion. */
+  function randomWish(lang) {
+    var occasionToCategory = {
+      birthday: 'birthday', love: 'love', friendship: 'friendship',
+      anniversary: 'anniversary', eid: 'eid', congratulations: 'congratulations',
+      'thank-you': 'thank-you', 'good-luck': 'good-luck'
+    };
+    selectWishCategory(occasionToCategory[state.occasion] || 'birthday');
+    setWishLang(lang);
+    var wish = generateWish();
+    if (wish) useWishInCard(wish);
   }
 
   function buildStickers() {
@@ -1117,6 +1233,11 @@
     previewOpened = false;
     overlayOpened = false;
     lastWishKey = '';
+    currentWish = null;
+    favouriteWishes = [];
+    try { window.localStorage.removeItem(FAV_WISH_KEY); } catch (e) { /* noop */ }
+    renderCurrentWish();
+    renderFavouriteWishes();
     if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
     var s = storage();
     var job;
@@ -1143,6 +1264,8 @@
     clearTimeout(saveTimer);
     if (sessionOnly) {
       hideSavedDraftBanner();
+      /* Favourite wishes: delete the saved copy, keep the list in memory only. */
+      try { window.localStorage.removeItem(FAV_WISH_KEY); } catch (e) { /* noop */ }
       /* Delete already-saved copies, keep current work in memory only. */
       var sessionImages = images.slice();
       var job = (s && typeof s.clearPersisted === 'function')
@@ -1159,6 +1282,7 @@
       $('draftStatus').textContent = 'Autosave is back on — your draft will be saved on this device.';
       images.forEach(function (img) { persistImage(img); });
       saveDraft();
+      persistFavouriteWishes();
       toast('💾 Autosave back on.');
     }
     buildThumbs();
@@ -1311,6 +1435,20 @@
 
     $('randomWishBtn').addEventListener('click', function () { randomWish('en'); });
     $('randomWishBnBtn').addEventListener('click', function () { randomWish('bn'); });
+    var wishGenBtn = $('wishGenerateBtn');
+    if (wishGenBtn) wishGenBtn.addEventListener('click', generateWish);
+    var wishUseBtn = $('wishUseBtn');
+    if (wishUseBtn) wishUseBtn.addEventListener('click', function () { useWishInCard(null); });
+    var wishCopyBtn = $('wishCopyBtn');
+    if (wishCopyBtn) wishCopyBtn.addEventListener('click', function () {
+      if (currentWish) copyWishText(currentWish.text);
+    });
+    var wishFavBtn = $('wishFavBtn');
+    if (wishFavBtn) wishFavBtn.addEventListener('click', toggleFavouriteWish);
+    var wishLangToggle = $('wishLangToggle');
+    if (wishLangToggle) Array.prototype.forEach.call(wishLangToggle.children, function (btn) {
+      btn.addEventListener('click', function () { setWishLang(btn.dataset.wishLang); });
+    });
     $('privacyToggle').addEventListener('change', function (e) { setPrivacyMode(e.target.checked); });
     ['resetBtnHeader', 'resetBannerBtn', 'resetBtn', 'resetBtnTop', 'resetBtnFooter'].forEach(function (id) {
       var b = $(id);
@@ -1359,6 +1497,8 @@
     buildNotes();
     buildThumbs();
     buildStickers();
+    loadFavouriteWishes();
+    buildWishGenerator();
     syncForm();
     wire();
     goToStep(1, false);
