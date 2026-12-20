@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Wishly logo placeholder">
+  <rect width="240" height="240" rx="48" fill="#fff0f5"/>
+  <rect x="35" y="70" width="170" height="110" rx="14" fill="#ffffff" stroke="#e75480" stroke-width="6"/>
+  <path d="M35 82 L120 145 L205 82" fill="none" stroke="#e75480" stroke-width="6" stroke-linecap="round"/>
+  <path d="M120 118 c-6-14-34-12-34 5 0 14 20 22 34 34 14-12 34-20 34-34 0-17-28-19-34-5z" fill="#e75480"/>
+  <text x="120" y="215" text-anchor="middle" font-family="Georgia,serif" font-size="28" fill="#4a2436">Wishly</text>
+</svg>

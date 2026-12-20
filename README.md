@@ -1,12 +1,24 @@
 # BenCraft Garden 🌿
 
-Five original single-file creative-coding pieces by **BenCraft-IO** —
-botany, code, and a little bit of light.
+Original creative-coding pieces by **BenCraft-IO** — botany, code, and a
+little bit of light.
 
+> 🌐 **Live hub: https://bencraft-io.github.io/bencraft-garden/**
+>
 > Original work by BenCraft-IO, inspired by creative coding.
 > No code, text, or assets were copied from any other project.
 
 ## The pieces
+
+| Piece | Live | Repo |
+|---|---|---|
+| 🌌 Bryophyta Spore Universe | [▶ Live](https://bencraft-io.github.io/bencraft-garden/bryophyta-spore-universe.html) | [Repo](https://github.com/BenCraft-IO/bencraft-garden) |
+| 🌸 Flower of Species | [▶ Live](https://bencraft-io.github.io/bencraft-garden/flower-of-species.html) | [Repo](https://github.com/BenCraft-IO/bencraft-garden) |
+| ✍️ Portrait of Words | [▶ Live](https://bencraft-io.github.io/bencraft-garden/portrait-of-words.html) | [Repo](https://github.com/BenCraft-IO/bencraft-garden) |
+| ❄️ I Love You Snow | [▶ Live](https://bencraft-io.github.io/bencraft-garden/i-love-you-snow.html) | [Repo](https://github.com/BenCraft-IO/bencraft-garden) |
+| 🔭 Our Universe — Star Walk + Multiverse | [▶ Live](https://bencraft-io.github.io/bencraft-garden/universe-multiverse.html) | [Repo](https://github.com/BenCraft-IO/bencraft-garden) |
+| 💗 A Little World of Wishes | [▶ Live](https://bencraft-io.github.io/bencraft-garden/wishes/) | [Repo](https://github.com/BenCraft-IO/bencraft-garden) |
+| 💌 Wishly — Greeting Creator | [▶ Live](https://bencraft-io.github.io/bencraft-garden/wishly/) | [Repo](https://github.com/BenCraft-IO/bencraft-garden) |
 
 ### 🌌 [Bryophyta Spore Universe](bryophyta-spore-universe.html)
 Thousands of glowing spores orbit a green heart of light. A sparse subset
@@ -29,7 +41,7 @@ A pixelated word mosaic: load a photo and it is auto-pixelated into a grid
 of tiny love phrases — "love you", "miss you", "don't leave me",
 "forever yours", "তুমি আমার", "ভালোবাসি" — each cell coloured by the
 photo's own pixel colour. A slider adjusts pixel size (coarse ↔ fine),
-Strong contrast/edge mapping makes the face clearly recognizable;
+strong contrast/edge mapping makes the face clearly recognizable;
 phrase length varies with brightness. Mouse/touch magnifies nearby words,
 **pinch/wheel zoom slows time**, and **Download PNG** saves the mosaic.
 A built-in portrait is drawn in code, so it works with no photo. Photos are
@@ -45,7 +57,7 @@ snowflakes drift down, chimney smoke curls from the cabin, and the snow
 visibly piles up. Move to stir a gust, tap for a heart burst of sparkles;
 **“Let it snow more”** thickens the snowfall.
 
-### 🌌 [Our Universe](universe-multiverse.html)
+### 🔭 [Our Universe — Star Walk + Multiverse](universe-multiverse.html)
 A **Star Walk style sky map that zooms out to the multiverse**, built on
 **real NASA / ESA / Hubble imagery** (public domain, in `assets/`, ~2.4 MB
 total, preloaded with a progress screen). At the Earth stage you look
@@ -69,14 +81,45 @@ card with a "did you know" line. Clean bottom dock: scale name/size,
 evolving pad chords, sparse pentatonic plucks, a sub drone that grows
 grander as you zoom out.
 
+### 💗 [A Little World of Wishes](wishes/)
+A dreamy, interactive wishes & notes website — a personalised digital
+greeting card combined with an emotional storytelling experience. Pastel
+pink, lavender and cream, glassmorphism, floating hearts, an animated
+envelope that opens into wishes, handwritten notes, a photo gallery,
+generated ambient music (never autoplays), and a final hidden letter.
+Plain HTML/CSS/vanilla JS, no dependencies. See
+[`wishes/README.md`](wishes/README.md).
+
+### 💌 [Wishly — Greeting Creator](wishly/)
+Make a beautiful, personal wish page — for a birthday, someone you love,
+Eid, a thank-you, or just because — and send it as **one single HTML file**
+that opens anywhere, offline, forever. No account, no server, no tracking.
+Pick an occasion and theme, add notes, photos and a hidden surprise, then
+export: all CSS, JS and photos are embedded in the file, which makes zero
+network requests. Drafts auto-save on your device. See
+[`wishly/README.md`](wishly/README.md).
+
+## More by BenCraft-IO
+
+| Project | Live | Repo |
+|---|---|---|
+| 🧑‍💻 Portfolio | [▶ Live](https://bencraft-io.github.io/portfolio/) | [Repo](https://github.com/BenCraft-IO/portfolio) |
+| 🎨 Creative Portfolio (client-web01) | [▶ Live](https://bencraft-io.github.io/client-web01/) | [Repo](https://github.com/BenCraft-IO/client-web01) |
+| 📚 Botany 2nd Year study repo | — | [Repo](https://github.com/BenCraft-IO/botany-2nd-year-24-25) |
+| 🚀 Galaxy Striker (Godot space shooter) | — | [Repo](https://github.com/BenCraft-IO/galaxy-striker) |
+| 🥹 RUHI-AI (local-first companion) | — | [Repo](https://github.com/BenCraft-IO/RUHI-AI) |
+| 🐙 GitHub profile | [▶ @BenCraft-IO](https://github.com/BenCraft-IO) | — |
+
 ## How to run
 
-- **Just open it:** double-click any `.html` file. No build step, no npm —
-  pure canvas 2D + vanilla JavaScript, system fonts. (Our Universe loads
-  its NASA photos from the local `assets/` folder, so keep them together.)
-- **GitHub Pages:** this folder is a ready-to-publish Pages site.
-  `index.html` is the landing page linking all five pieces. Enable Pages
-  on the repo (Settings → Pages → deploy from branch, root) and it goes live.
+- **Just open it:** double-click any `.html` file (or `wishes/` / `wishly/`).
+  No build step, no npm — pure canvas 2D + vanilla JavaScript, system fonts.
+  (Our Universe loads its NASA photos from the local `assets/` folder, so
+  keep them together.)
+- **GitHub Pages:** this folder is a ready-to-publish Pages site, live at
+  https://bencraft-io.github.io/bencraft-garden/ — `index.html` is the
+  garden hub linking every piece. Enable Pages on the repo
+  (Settings → Pages → deploy from branch, root) and it goes live.
 - Works on phone and desktop; touch supported; particle counts and pixel
   ratio are capped for smooth 60 fps; `prefers-reduced-motion` is respected.
 
@@ -100,4 +143,4 @@ Suomi NPP, SDO, MESSENGER, Magellan, Hubble, Juno, Cassini, Voyager,
 GALEX/Spitzer. Venus and Mercury discs are warm-tinted from NASA
 grayscale/UV frames for a natural look.
 
-Two curious minds, endless possibilities. 🥹✨
+**LIMITLESS** — two curious minds, endless possibilities. 🥹✨

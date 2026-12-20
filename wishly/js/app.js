@@ -1,0 +1,1066 @@
+/* Wishly by BenCraft-IO — creator app.
+   Uses window.WishlyThemes / WishlyStorage / WishlyExport when present,
+   with built-in fallbacks so the page never breaks if a module is missing. */
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- fallbacks (used only if themes.js is absent) ---------- */
+  var FALLBACK_THEMES = [
+    { id: 'dreamy-love', name: 'Dreamy Love', emoji: '💗', premium: false, description: 'Soft pinks, floating hearts and a tender glow for someone you adore.', colors: { accent: '#e5638c', bg: '#fdf0f4' } },
+    { id: 'birthday', name: 'Birthday Bash', emoji: '🎂', premium: false, description: 'Confetti-bright and joyful — cake, candles and pure celebration.', colors: { accent: '#e8843c', bg: '#fff6ec' } },
+    { id: 'vintage-letter', name: 'Vintage Letter', emoji: '✉️', premium: false, description: 'Aged paper, serif type and wax-seal romance, like a letter from long ago.', colors: { accent: '#9a6b3f', bg: '#f7efe0' } },
+    { id: 'sakura', name: 'Sakura', emoji: '🌸', premium: false, description: 'Cherry-blossom petals drifting over a calm spring morning.', colors: { accent: '#d97ba6', bg: '#fdf3f7' } },
+    { id: 'cosmic', name: 'Cosmic', emoji: '🌌', premium: true, description: 'A starlit galaxy greeting for wishes written in the stars.', colors: { accent: '#8b7cf0', bg: '#1d1b3a' } },
+    { id: 'elegant-floral', name: 'Elegant Floral', emoji: '💐', premium: true, description: 'Refined blooms and gold accents for the most graceful occasions.', colors: { accent: '#b08a3c', bg: '#fdfaf2' } }
+  ];
+  var FALLBACK_OCCASIONS = [
+    { id: 'birthday', name: 'Birthday', emoji: '🎂', headline: 'Happy Birthday!', message: 'Wishing you a day as wonderful as you are — and a year full of everything you hope for.' },
+    { id: 'love', name: 'Love', emoji: '💗', headline: 'You Have My Heart', message: 'Every ordinary day feels a little more magical because you are in it.' },
+    { id: 'friendship', name: 'Friendship', emoji: '🤝', headline: 'Grateful For You', message: 'Thank you for being the kind of friend who makes life brighter just by being in it.' },
+    { id: 'anniversary', name: 'Anniversary', emoji: '💍', headline: 'Happy Anniversary', message: 'Another year of us — and I would choose you again in every lifetime.' },
+    { id: 'eid', name: 'Eid', emoji: '🌙', headline: 'Eid Mubarak', message: 'May your Eid be filled with peace, blessings, good food and the people you love most.' },
+    { id: 'congratulations', name: 'Congratulations', emoji: '🎉', headline: 'Congratulations!', message: 'You did it! So proud of you and everything this achievement represents.' },
+    { id: 'thank-you', name: 'Thank You', emoji: '🙏', headline: 'Thank You', message: 'Words feel small, but please know how much your kindness meant to me.' },
+    { id: 'good-luck', name: 'Good Luck', emoji: '🍀', headline: 'Good Luck!', message: 'You have got this. I believe in you — go show them what you can do.' }
+  ];
+  var COLOR_PRESETS = [
+    { name: 'Blush pink', accent: '#e5638c', bg: '#fdf0f4' },
+    { name: 'Lavender dream', accent: '#8b7cf0', bg: '#f2eefc' },
+    { name: 'Peach cream', accent: '#e8843c', bg: '#fff6ec' },
+    { name: 'Mint garden', accent: '#3d9d74', bg: '#eef8f2' },
+    { name: 'Ocean calm', accent: '#3c7de8', bg: '#edf3fd' },
+    { name: 'Golden hour', accent: '#b08a3c', bg: '#fdfaf2' },
+    { name: 'Berry', accent: '#a03c7d', bg: '#faeef6' },
+    { name: 'Vintage sepia', accent: '#9a6b3f', bg: '#f7efe0' }
+  ];
+  var MAX_IMAGES = 8;
+
+  /* ---------- normalize theme / occasion data from WishlyThemes ---------- */
+  function asArray(data) {
+    if (!data) return null;
+    if (Array.isArray(data)) return data;
+    if (typeof data === 'object') {
+      return Object.keys(data).map(function (k) {
+        var v = data[k];
+        if (v && typeof v === 'object' && !v.id) v = Object.assign({ id: k }, v);
+        return v;
+      }).filter(Boolean);
+    }
+    return null;
+  }
+  function isPremiumTheme(t) {
+    return !!(t && (t.premium === true || t.isPremium === true || t.tier === 'premium' || t.access === 'premium'));
+  }
+  function themeColors(t) {
+    var c = (t && (t.colors || t.palette)) || {};
+    return {
+      accent: c.accent || (t && t.accent) || '#e5638c',
+      bg: c.bg || c.background || (t && t.bg) || '#fdf0f4'
+    };
+  }
+  function normalizeTheme(raw) {
+    var fb = FALLBACK_THEMES.filter(function (t) { return t.id === raw.id; })[0] || {};
+    return {
+      id: raw.id,
+      name: raw.name || raw.title || fb.name || raw.id,
+      emoji: raw.emoji || raw.icon || fb.emoji || '💌',
+      description: raw.description || raw.desc || fb.description || '',
+      premium: isPremiumTheme(raw) || (raw.premium === undefined && !!fb.premium),
+      font: raw.font || null,
+      colors: themeColors(raw.id && raw.colors ? raw : Object.assign({}, fb, raw))
+    };
+  }
+  function normalizeOccasion(raw) {
+    var fb = FALLBACK_OCCASIONS.filter(function (o) { return o.id === raw.id; })[0] || {};
+    return {
+      id: raw.id,
+      name: raw.name || raw.label || raw.title || fb.name || raw.id,
+      emoji: raw.emoji || raw.icon || fb.emoji || '✨',
+      headline: raw.headline || raw.defaultHeadline || fb.headline || '',
+      message: raw.message || raw.defaultMessage || fb.message || ''
+    };
+  }
+
+  var THEMES = FALLBACK_THEMES.map(normalizeTheme);
+  var OCCASIONS = FALLBACK_OCCASIONS.map(normalizeOccasion);
+  try {
+    if (window.WishlyThemes) {
+      var tArr = asArray(window.WishlyThemes.THEMES);
+      var oArr = asArray(window.WishlyThemes.OCCASIONS);
+      if (tArr && tArr.length) THEMES = tArr.filter(function (t) { return t && t.id; }).map(normalizeTheme);
+      if (oArr && oArr.length) OCCASIONS = oArr.filter(function (o) { return o && o.id; }).map(normalizeOccasion);
+    }
+  } catch (e) { /* fallbacks already in place */ }
+
+  function getTheme(id) {
+    try {
+      if (window.WishlyThemes && typeof window.WishlyThemes.getTheme === 'function') {
+        var t = window.WishlyThemes.getTheme(id);
+        if (t) return normalizeTheme(t.id ? t : Object.assign({ id: id }, t));
+      }
+    } catch (e) { /* ignore */ }
+    return THEMES.filter(function (t) { return t.id === id; })[0] || THEMES[0];
+  }
+  function getOccasion(id) {
+    try {
+      if (window.WishlyThemes && typeof window.WishlyThemes.getOccasion === 'function') {
+        var o = window.WishlyThemes.getOccasion(id);
+        if (o) return normalizeOccasion(o.id ? o : Object.assign({ id: id }, o));
+      }
+    } catch (e) { /* ignore */ }
+    return OCCASIONS.filter(function (o) { return o.id === id; })[0] || OCCASIONS[0];
+  }
+
+  /* ---------- state ---------- */
+  function defaultState() {
+    var occ = getOccasion('birthday');
+    var theme = getTheme('birthday');
+    return {
+      occasion: occ.id,
+      themeId: theme.id,
+      recipient: '',
+      sender: '',
+      headline: occ.headline,
+      message: occ.message,
+      notes: [{ title: 'A little note', text: 'You make the world softer just by being in it.' }],
+      colors: { accent: theme.colors.accent, bg: theme.colors.bg },
+      animations: { hearts: true, petals: false, stars: true, envelope: true },
+      music: false,
+      secret: ''
+    };
+  }
+  var state = defaultState();
+  var images = []; // [{id, dataUrl, name}]
+  var previewOpened = false;
+  var overlayOpened = false;
+  var overlayThemeOverride = null;
+  var lastFocus = null;
+
+  function mergeState(saved) {
+    if (!saved || typeof saved !== 'object') return;
+    var d = defaultState();
+    state = {
+      occasion: saved.occasion || d.occasion,
+      themeId: saved.themeId || d.themeId,
+      recipient: typeof saved.recipient === 'string' ? saved.recipient : '',
+      sender: typeof saved.sender === 'string' ? saved.sender : '',
+      headline: typeof saved.headline === 'string' ? saved.headline : d.headline,
+      message: typeof saved.message === 'string' ? saved.message : d.message,
+      notes: Array.isArray(saved.notes) ? saved.notes.filter(Boolean).map(function (n) {
+        return { title: String(n.title || ''), text: String(n.text || '') };
+      }) : d.notes,
+      colors: {
+        accent: (saved.colors && saved.colors.accent) || d.colors.accent,
+        bg: (saved.colors && saved.colors.bg) || d.colors.bg
+      },
+      animations: Object.assign({}, d.animations, saved.animations || {}),
+      music: !!saved.music,
+      secret: typeof saved.secret === 'string' ? saved.secret : ''
+    };
+  }
+
+  /* ---------- small helpers ---------- */
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.hidden = true; }, 3400);
+  }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function hexToRgba(hex, alpha) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    if (!m) return 'rgba(247,200,216,' + alpha + ')';
+    var n = parseInt(m[1], 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + alpha + ')';
+  }
+  function isDark(hex) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    if (!m) return false;
+    var n = parseInt(m[1], 16);
+    var lum = 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255);
+    return lum < 110;
+  }
+  function safeCall(fn, arg) {
+    try { return Promise.resolve(fn(arg)); } catch (e) { return Promise.resolve(null); }
+  }
+  var storage = function () { return window.WishlyStorage || null; };
+  var exporter = function () { return window.WishlyExport || null; };
+
+  /* ---------- background decor ---------- */
+  (function buildDecor() {
+    if (reducedMotion) return;
+    var wrap = $('bgDecor');
+    var glyphs = ['♡', '✦', '✿', '♥', '✧'];
+    var colors = ['#f3aec6', '#c9b8f5', '#f7c8d8', '#e9b44c'];
+    for (var i = 0; i < 26; i++) {
+      var s = el('span', null, glyphs[i % glyphs.length]);
+      s.style.left = (Math.random() * 98) + 'vw';
+      s.style.top = (55 + Math.random() * 60) + 'vh';
+      s.style.fontSize = (12 + Math.random() * 20) + 'px';
+      s.style.color = colors[i % colors.length];
+      s.style.animationDuration = (16 + Math.random() * 22) + 's';
+      s.style.animationDelay = (-Math.random() * 24) + 's';
+      wrap.appendChild(s);
+    }
+  })();
+
+  /* ---------- greeting renderer (mirrors export) ---------- */
+  var audioCtx = null, musicTimer = null;
+  function playChime(btn) {
+    if (musicTimer) { clearInterval(musicTimer); musicTimer = null; btn.classList.remove('playing'); btn.textContent = '🎵'; return; }
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      var notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 659.25];
+      var i = 0;
+      var ring = function () {
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'sine'; o.frequency.value = notes[i % notes.length]; i++;
+        g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.12, audioCtx.currentTime + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 1.1);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + 1.15);
+      };
+      ring();
+      musicTimer = setInterval(ring, 620);
+      btn.classList.add('playing'); btn.textContent = '♪';
+    } catch (e) { toast('Music is not available in this browser.'); }
+  }
+
+  function makeParticles(anim) {
+    var wrap = el('div', 'g-particles');
+    wrap.setAttribute('aria-hidden', 'true');
+    if (reducedMotion) return wrap;
+    var sets = [];
+    if (anim.hearts) sets.push({ cls: 'heart', glyphs: ['♥', '♡'], n: 14 });
+    if (anim.petals) sets.push({ cls: 'petal', glyphs: ['❀', '✿', '🌸'], n: 14 });
+    if (anim.stars) sets.push({ cls: 'star', glyphs: ['✦', '✧', '⋆'], n: 18 });
+    sets.forEach(function (set) {
+      for (var i = 0; i < set.n; i++) {
+        var p = el('span', 'g-particle ' + set.cls, set.glyphs[i % set.glyphs.length]);
+        p.style.left = (Math.random() * 96) + '%';
+        p.style.top = set.cls === 'star' ? (Math.random() * 92) + '%' : (58 + Math.random() * 42) + '%';
+        p.style.fontSize = (11 + Math.random() * 17) + 'px';
+        p.style.animationDuration = (set.cls === 'star' ? 1.8 + Math.random() * 2.4 : 6 + Math.random() * 7) + 's';
+        p.style.animationDelay = (-Math.random() * 8) + 's';
+        wrap.appendChild(p);
+      }
+    });
+    return wrap;
+  }
+
+  function burst(host) {
+    if (reducedMotion) return;
+    var b = el('div', 'g-burst');
+    b.setAttribute('aria-hidden', 'true');
+    var glyphs = ['♥', '✦', '❀', '♡', '✧'];
+    for (var i = 0; i < 22; i++) {
+      var s = el('span', null, glyphs[i % glyphs.length]);
+      var ang = (i / 22) * Math.PI * 2, dist = 90 + Math.random() * 130;
+      s.style.setProperty('--bx', Math.cos(ang) * dist + 'px');
+      s.style.setProperty('--by', Math.sin(ang) * dist - 60 + 'px');
+      s.style.setProperty('--br', (Math.random() * 260 - 130) + 'deg');
+      s.style.color = ['#e5638c', '#b79ced', '#e9b44c', '#f3aec6'][i % 4];
+      s.style.fontSize = (13 + Math.random() * 15) + 'px';
+      b.appendChild(s);
+    }
+    host.appendChild(b);
+    setTimeout(function () { b.remove(); }, 1100);
+  }
+
+  function renderGreeting(container, opts) {
+    opts = opts || {};
+    var theme = opts.themeOverride ? getTheme(opts.themeOverride) : getTheme(state.themeId);
+    var colors = opts.themeOverride ? theme.colors : state.colors;
+    var occ = getOccasion(state.occasion);
+    var dark = isDark(colors.bg);
+
+    container.innerHTML = '';
+    container.style.overflow = (state.animations.envelope && !opts.opened) ? 'hidden' : '';
+    var g = el('div', 'greeting');
+    g.style.setProperty('--g-bg', colors.bg);
+    g.style.setProperty('--g-accent', colors.accent);
+    g.style.setProperty('--g-accent-soft', hexToRgba(colors.accent, 0.45));
+    g.style.setProperty('--g-glow', hexToRgba(colors.accent, 0.35));
+    g.style.setProperty('--g-glow2', hexToRgba(colors.accent, 0.2));
+    g.style.setProperty('--g-env', hexToRgba(colors.accent, 0.12));
+    g.style.setProperty('--g-ink', dark ? '#f5eefc' : '#4a3345');
+    g.style.setProperty('--g-soft', dark ? '#cbb8e8' : '#7a5f72');
+    g.style.background = colors.bg;
+    g.style.color = dark ? '#f5eefc' : '#4a3345';
+    if (theme.font) {
+      if (theme.font.heading) g.style.setProperty('--g-font-heading', theme.font.heading);
+      if (theme.font.body) g.style.setProperty('--g-font-body', theme.font.body);
+      if (theme.font.hand) g.style.setProperty('--g-font-hand', theme.font.hand);
+    }
+
+    g.appendChild(makeParticles(state.animations));
+
+    if (state.music) {
+      var musicBtn = el('button', 'g-music', '🎵');
+      musicBtn.type = 'button';
+      musicBtn.setAttribute('aria-label', 'Play or stop gentle music chime');
+      musicBtn.addEventListener('click', function () { playChime(musicBtn); });
+      g.appendChild(musicBtn);
+    }
+
+    g.appendChild(el('p', 'g-occasion', occ.emoji + ' ' + occ.name));
+    g.appendChild(el('p', 'g-for', state.recipient.trim() ? 'For ' + state.recipient.trim() : 'For someone special'));
+    g.appendChild(el('h3', 'g-headline', state.headline.trim() || occ.headline || 'A Wish For You'));
+    g.appendChild(el('div', 'g-divider', '✦ ♡ ✦'));
+    g.appendChild(el('p', 'g-message', state.message.trim() || 'Wishing you all the happiness in the world.'));
+
+    if (images.length) {
+      var imgWrap = el('div', 'g-images');
+      images.forEach(function (img) {
+        var im = document.createElement('img');
+        im.src = img.dataUrl;
+        im.alt = img.name ? 'Photo: ' + img.name : 'A photo in this greeting';
+        im.loading = 'lazy';
+        imgWrap.appendChild(im);
+      });
+      g.appendChild(imgWrap);
+    }
+
+    var notes = state.notes.filter(function (n) { return n.title.trim() || n.text.trim(); });
+    if (notes.length) {
+      var notesWrap = el('div', 'g-notes');
+      notes.forEach(function (n) {
+        var card = el('article', 'g-note');
+        if (dark) { card.style.background = 'rgba(255,255,255,.1)'; card.style.color = '#f5eefc'; }
+        if (n.title.trim()) card.appendChild(el('h4', null, n.title.trim()));
+        if (n.text.trim()) card.appendChild(el('p', null, n.text.trim()));
+        notesWrap.appendChild(card);
+      });
+      g.appendChild(notesWrap);
+    }
+
+    var surpriseWrap = el('div', 'g-surprise');
+    var surpriseBtn = el('button', 'btn btn-primary', '🎁 A surprise for you');
+    surpriseBtn.type = 'button';
+    var secretBox = el('div', 'g-secret');
+    secretBox.hidden = true;
+    if (dark) { secretBox.style.background = 'rgba(255,255,255,.12)'; secretBox.style.color = '#f5eefc'; }
+    surpriseBtn.addEventListener('click', function () {
+      burst(g);
+      secretBox.textContent = state.secret.trim() || '♡ You are loved more than you know. ♡';
+      secretBox.hidden = false;
+      surpriseBtn.textContent = '💗 With all my heart';
+    });
+    surpriseWrap.appendChild(surpriseBtn);
+    surpriseWrap.appendChild(secretBox);
+    g.appendChild(surpriseWrap);
+
+    g.appendChild(el('p', 'g-from', state.sender.trim() ? '— ' + state.sender.trim() : '— with love'));
+    g.appendChild(el('p', 'g-watermark', 'Made with Wishly · BenCraft-IO'));
+
+    if (state.animations.envelope && !opts.opened) {
+      var wrap = el('div', 'g-envelope-wrap');
+      wrap.appendChild(el('p', 'g-env-title', state.recipient.trim() ? 'For ' + state.recipient.trim() + ' 💌' : 'A wish for you 💌'));
+      wrap.appendChild(el('p', 'g-env-sub', 'Someone made this just for you.'));
+      var env = el('button', 'g-envelope');
+      env.type = 'button';
+      env.setAttribute('aria-label', 'Open the envelope');
+      env.appendChild(el('span', 'fold-l'));
+      env.appendChild(el('span', 'fold-r'));
+      env.appendChild(el('span', 'flap'));
+      env.appendChild(el('span', 'seal', '♡'));
+      wrap.appendChild(env);
+      wrap.appendChild(el('p', 'g-env-hint', 'Tap to open ✨'));
+      env.addEventListener('click', function () {
+        env.classList.add('opening');
+        burst(g);
+        setTimeout(function () {
+          container.style.overflow = '';
+          wrap.classList.add('opened');
+          if (opts.onOpen) opts.onOpen();
+          setTimeout(function () { wrap.remove(); }, 700);
+        }, reducedMotion ? 0 : 420);
+      });
+      g.insertBefore(wrap, g.firstChild);
+    }
+
+    container.appendChild(g);
+    return g;
+  }
+
+  function renderPreview() {
+    renderGreeting($('phoneScreen'), {
+      opened: previewOpened,
+      onOpen: function () { previewOpened = true; }
+    });
+  }
+  function renderOverlay() {
+    renderGreeting($('overlayStage'), {
+      opened: overlayOpened,
+      themeOverride: overlayThemeOverride,
+      onOpen: function () { overlayOpened = true; }
+    });
+  }
+
+  /* ---------- landing builders ---------- */
+  function buildOccasionChips() {
+    var row = $('occasionChips');
+    row.innerHTML = '';
+    OCCASIONS.forEach(function (occ) {
+      var chip = el('button', 'chip', occ.emoji + ' ' + occ.name);
+      chip.type = 'button';
+      chip.dataset.occasion = occ.id;
+      chip.setAttribute('aria-pressed', String(state.occasion === occ.id));
+      chip.addEventListener('click', function () {
+        setOccasion(occ.id, true);
+        document.getElementById('creator').scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+      });
+      row.appendChild(chip);
+    });
+  }
+  function syncChips() {
+    Array.prototype.forEach.call($('occasionChips').children, function (chip) {
+      chip.setAttribute('aria-pressed', String(chip.dataset.occasion === state.occasion));
+    });
+  }
+
+  function swatchStyle(node, theme) {
+    var c = theme.colors;
+    node.style.background = 'linear-gradient(150deg,' + hexToRgba(c.accent, 0.28) + ',' + c.bg + ' 70%)';
+    node.style.color = isDark(c.bg) ? '#f5eefc' : '#4a3345';
+  }
+
+  function buildGallery() {
+    var grid = $('galleryGrid');
+    grid.innerHTML = '';
+    THEMES.forEach(function (theme) {
+      var card = el('article', 'template-card');
+      var sw = el('div', 'template-swatch');
+      swatchStyle(sw, theme);
+      var badge = el('span', 'badge ' + (theme.premium ? 'badge-premium' : 'badge-free'), theme.premium ? '👑 Premium' : 'Free');
+      sw.appendChild(badge);
+      sw.appendChild(el('span', 'sw-for', 'For someone special'));
+      sw.appendChild(el('span', 'sw-emoji', theme.emoji));
+      sw.appendChild(el('span', 'sw-headline', theme.name));
+      card.appendChild(sw);
+
+      var body = el('div', 'template-body');
+      body.appendChild(el('h3', null, theme.name));
+      body.appendChild(el('p', null, theme.description || 'A beautiful Wishly theme.'));
+      var actions = el('div', 'template-actions');
+      var previewBtn = el('button', 'btn btn-soft btn-sm', '👁 Preview');
+      previewBtn.type = 'button';
+      previewBtn.setAttribute('aria-label', 'Preview the ' + theme.name + ' theme');
+      previewBtn.addEventListener('click', function () { openOverlay(theme.id); });
+      actions.appendChild(previewBtn);
+      if (theme.premium) {
+        var soon = el('button', 'btn btn-ghost btn-sm', '👑 Coming soon');
+        soon.type = 'button';
+        soon.addEventListener('click', function () { openPremium(theme); });
+        actions.appendChild(soon);
+      } else {
+        var useBtn = el('button', 'btn btn-primary btn-sm', 'Use this theme');
+        useBtn.type = 'button';
+        useBtn.addEventListener('click', function () {
+          selectTheme(theme.id);
+          document.getElementById('creator').scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+          toast(theme.emoji + ' ' + theme.name + ' selected — make it yours!');
+        });
+        actions.appendChild(useBtn);
+      }
+      body.appendChild(actions);
+      card.appendChild(body);
+      grid.appendChild(card);
+    });
+  }
+
+  /* ---------- creator builders ---------- */
+  function buildOccasionSelect() {
+    var sel = $('occasionSelect');
+    sel.innerHTML = '';
+    OCCASIONS.forEach(function (occ) {
+      var o = el('option', null, occ.emoji + ' ' + occ.name);
+      o.value = occ.id;
+      sel.appendChild(o);
+    });
+    sel.value = state.occasion;
+  }
+
+  function buildThemeGrid() {
+    var grid = $('themeGrid');
+    grid.innerHTML = '';
+    THEMES.forEach(function (theme) {
+      var card = el('button', 'theme-card');
+      card.type = 'button';
+      card.dataset.theme = theme.id;
+      card.setAttribute('role', 'radio');
+      card.setAttribute('aria-checked', String(state.themeId === theme.id));
+      card.setAttribute('aria-label', theme.name + (theme.premium ? ' (premium, coming soon)' : ' (free)'));
+      var check = el('span', 'theme-check', '✓');
+      check.setAttribute('aria-hidden', 'true');
+      card.appendChild(check);
+      card.appendChild(el('span', 'badge ' + (theme.premium ? 'badge-premium' : 'badge-free'), theme.premium ? '👑 Premium' : 'Free'));
+      var sw = el('span', 'theme-swatch', theme.emoji);
+      sw.style.display = 'flex';
+      swatchStyle(sw, theme);
+      card.appendChild(sw);
+      var meta = el('span', 'theme-meta');
+      meta.style.display = 'block';
+      meta.appendChild(el('strong', null, theme.name));
+      meta.appendChild(el('small', null, theme.premium ? 'Preview in gallery' : 'Tap to use'));
+      card.appendChild(meta);
+      card.addEventListener('click', function () {
+        if (theme.premium) { openPremium(theme); return; }
+        selectTheme(theme.id);
+      });
+      grid.appendChild(card);
+    });
+  }
+  function syncThemeGrid() {
+    Array.prototype.forEach.call($('themeGrid').children, function (card) {
+      card.setAttribute('aria-checked', String(card.dataset.theme === state.themeId));
+    });
+    var premiumSelected = getTheme(state.themeId).premium;
+    $('premiumWarning').hidden = !premiumSelected;
+    $('downloadBtn').disabled = premiumSelected;
+    $('downloadBtn').textContent = premiumSelected ? '👑 Premium theme — export unavailable' : '⬇ Download greeting (HTML)';
+  }
+
+  function buildPresets() {
+    var row = $('presetRow');
+    row.innerHTML = '';
+    COLOR_PRESETS.forEach(function (p) {
+      var b = el('button', 'preset');
+      b.type = 'button';
+      b.title = p.name;
+      b.setAttribute('aria-label', 'Color preset: ' + p.name);
+      b.setAttribute('aria-pressed', String(state.colors.accent === p.accent && state.colors.bg === p.bg));
+      b.style.background = 'linear-gradient(135deg,' + p.accent + ' 50%,' + p.bg + ' 50%)';
+      b.addEventListener('click', function () {
+        state.colors = { accent: p.accent, bg: p.bg };
+        $('accentColor').value = p.accent;
+        $('bgColor').value = p.bg;
+        syncPresets(); update();
+      });
+      row.appendChild(b);
+    });
+  }
+  function syncPresets() {
+    Array.prototype.forEach.call($('presetRow').children, function (b, i) {
+      var p = COLOR_PRESETS[i];
+      b.setAttribute('aria-pressed', String(!!p && state.colors.accent === p.accent && state.colors.bg === p.bg));
+    });
+  }
+
+  /* notes editor */
+  function buildNotes() {
+    var list = $('notesList');
+    list.innerHTML = '';
+    if (!state.notes.length) {
+      list.appendChild(el('p', 'field-hint', 'No notes yet — add one below.'));
+    }
+    state.notes.forEach(function (note, idx) {
+      var box = el('div', 'note-editor');
+      var head = el('div', 'note-editor-head');
+      head.appendChild(el('strong', null, 'Note ' + (idx + 1)));
+      var tools = el('div', 'note-tools');
+      var up = el('button', 'icon-btn', '↑');
+      up.type = 'button'; up.disabled = idx === 0;
+      up.setAttribute('aria-label', 'Move note ' + (idx + 1) + ' up');
+      up.addEventListener('click', function () { moveNote(idx, -1); });
+      var down = el('button', 'icon-btn', '↓');
+      down.type = 'button'; down.disabled = idx === state.notes.length - 1;
+      down.setAttribute('aria-label', 'Move note ' + (idx + 1) + ' down');
+      down.addEventListener('click', function () { moveNote(idx, 1); });
+      var del = el('button', 'icon-btn danger', '✕');
+      del.type = 'button';
+      del.setAttribute('aria-label', 'Remove note ' + (idx + 1));
+      del.addEventListener('click', function () {
+        state.notes.splice(idx, 1);
+        buildNotes(); update();
+      });
+      tools.appendChild(up); tools.appendChild(down); tools.appendChild(del);
+      head.appendChild(tools);
+      box.appendChild(head);
+
+      var titleField = el('label', 'field');
+      titleField.appendChild(el('span', 'field-label', 'Note title'));
+      var titleInput = el('input');
+      titleInput.type = 'text'; titleInput.maxLength = 60;
+      titleInput.placeholder = 'e.g. One thing I love';
+      titleInput.value = note.title;
+      titleInput.setAttribute('aria-label', 'Note ' + (idx + 1) + ' title');
+      titleInput.addEventListener('input', function () { note.title = titleInput.value; update(); });
+      titleField.appendChild(titleInput);
+      box.appendChild(titleField);
+
+      var textField = el('label', 'field');
+      textField.appendChild(el('span', 'field-label', 'Note text'));
+      var textInput = el('textarea');
+      textInput.rows = 2; textInput.maxLength = 400;
+      textInput.placeholder = 'Write the note…';
+      textInput.value = note.text;
+      textInput.setAttribute('aria-label', 'Note ' + (idx + 1) + ' text');
+      textInput.addEventListener('input', function () { note.text = textInput.value; update(); });
+      textField.appendChild(textInput);
+      box.appendChild(textField);
+      list.appendChild(box);
+    });
+  }
+  function moveNote(idx, dir) {
+    var j = idx + dir;
+    if (j < 0 || j >= state.notes.length) return;
+    var tmp = state.notes[idx];
+    state.notes[idx] = state.notes[j];
+    state.notes[j] = tmp;
+    buildNotes(); update();
+  }
+
+  /* thumbnails */
+  function buildThumbs() {
+    var row = $('thumbRow');
+    row.innerHTML = '';
+    images.forEach(function (img, idx) {
+      var t = el('div', 'thumb');
+      var im = document.createElement('img');
+      im.src = img.dataUrl;
+      im.alt = img.name || ('Photo ' + (idx + 1));
+      t.appendChild(im);
+      var rm = el('button', null, '✕');
+      rm.type = 'button';
+      rm.setAttribute('aria-label', 'Remove photo ' + (idx + 1));
+      rm.addEventListener('click', function () { removeImage(idx); });
+      t.appendChild(rm);
+      row.appendChild(t);
+    });
+    $('imageHint').textContent = images.length
+      ? images.length + ' of ' + MAX_IMAGES + ' photos added. They are embedded into your downloaded file.'
+      : 'Up to ' + MAX_IMAGES + ' photos. They are embedded into your downloaded file.';
+  }
+
+  /* ---------- form <-> state ---------- */
+  function syncForm() {
+    $('occasionSelect').value = state.occasion;
+    $('recipientInput').value = state.recipient;
+    $('senderInput').value = state.sender;
+    $('headlineInput').value = state.headline;
+    $('messageInput').value = state.message;
+    $('secretInput').value = state.secret;
+    $('accentColor').value = state.colors.accent;
+    $('bgColor').value = state.colors.bg;
+    $('animHearts').checked = !!state.animations.hearts;
+    $('animPetals').checked = !!state.animations.petals;
+    $('animStars').checked = !!state.animations.stars;
+    $('animEnvelope').checked = !!state.animations.envelope;
+    $('musicToggle').checked = !!state.music;
+    updateCharCount();
+    syncChips(); syncThemeGrid(); syncPresets();
+  }
+  function updateCharCount() {
+    $('messageCount').textContent = $('messageInput').value.length + ' / 1200';
+  }
+
+  function setOccasion(id, fromChip) {
+    var prev = getOccasion(state.occasion);
+    var next = getOccasion(id);
+    state.occasion = next.id;
+    /* Only replace headline/message if they still hold the previous defaults. */
+    if (!state.headline.trim() || state.headline === prev.headline) state.headline = next.headline;
+    if (!state.message.trim() || state.message === prev.message) state.message = next.message;
+    $('occasionSelect').value = next.id;
+    $('headlineInput').value = state.headline;
+    $('messageInput').value = state.message;
+    updateCharCount();
+    syncChips();
+    update();
+    if (fromChip) toast(next.emoji + ' ' + next.name + ' it is — now make it personal.');
+  }
+
+  function selectTheme(id) {
+    var theme = getTheme(id);
+    state.themeId = theme.id;
+    state.colors = { accent: theme.colors.accent, bg: theme.colors.bg };
+    $('accentColor').value = state.colors.accent;
+    $('bgColor').value = state.colors.bg;
+    syncThemeGrid(); syncPresets();
+    update();
+  }
+
+  /* ---------- autosave / restore ---------- */
+  var saveTimer = null;
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveDraft, 450);
+  }
+  function saveDraft() {
+    var s = storage();
+    var status = $('draftStatus');
+    if (!s || typeof s.saveDraft !== 'function') {
+      status.textContent = 'Draft autosave is unavailable in this browser session.';
+      return;
+    }
+    safeCall(s.saveDraft.bind(s), JSON.parse(JSON.stringify(state))).then(function () {
+      var time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      status.textContent = '💾 Draft saved on this device · ' + time;
+    });
+  }
+  function update() {
+    renderPreview();
+    if (!$('previewOverlay').hidden) renderOverlay();
+    scheduleSave();
+  }
+
+  /* ---------- images ---------- */
+  function resizeImage(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var max = 1200;
+          var scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+          var w = Math.max(1, Math.round(img.naturalWidth * scale));
+          var h = Math.max(1, Math.round(img.naturalHeight * scale));
+          var canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          var ctx = canvas.getContext('2d');
+          if (!/png|gif|webp/i.test(file.type)) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); }
+          ctx.drawImage(img, 0, 0, w, h);
+          URL.revokeObjectURL(url);
+          resolve(canvas.toDataURL(/png/i.test(file.type) ? 'image/png' : 'image/jpeg', 0.85));
+        } catch (e) { URL.revokeObjectURL(url); reject(e); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+      img.src = url;
+    });
+  }
+
+  function normalizeImage(raw, idx) {
+    if (!raw) return null;
+    if (typeof raw === 'string') return { id: 'img-' + idx, dataUrl: raw, name: '' };
+    var dataUrl = raw.dataUrl || raw.dataURL || raw.src || raw.url || '';
+    if (!dataUrl) return null;
+    return { id: raw.id != null ? raw.id : 'img-' + idx, dataUrl: dataUrl, name: raw.name || '' };
+  }
+
+  function persistImage(img) {
+    var s = storage();
+    if (!s || typeof s.saveImage !== 'function') return Promise.resolve();
+    var arg = s.saveImage.length >= 2 ? null : img.dataUrl;
+    var p;
+    try { p = Promise.resolve(s.saveImage.length >= 2 ? s.saveImage(img.id, img.dataUrl) : s.saveImage(arg)); }
+    catch (e) { return Promise.resolve(); }
+    return p.then(function (res) {
+      if (res != null && typeof res !== 'object') img.id = res;
+      else if (res && res.id != null) img.id = res.id;
+    }).catch(function () { /* keep in-memory copy */ });
+  }
+
+  function handleFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []).filter(function (f) { return /^image\//.test(f.type); });
+    if (!files.length) { toast('Please choose image files.'); return; }
+    var room = MAX_IMAGES - images.length;
+    if (room <= 0) { toast('You already have ' + MAX_IMAGES + ' photos — remove one to add another.'); return; }
+    if (files.length > room) { toast('Only the first ' + room + ' photo(s) were added (max ' + MAX_IMAGES + ').'); files = files.slice(0, room); }
+    var chain = Promise.resolve();
+    files.forEach(function (file) {
+      chain = chain.then(function () {
+        return resizeImage(file).then(function (dataUrl) {
+          var img = { id: 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), dataUrl: dataUrl, name: file.name.replace(/\.[^.]+$/, '') };
+          images.push(img);
+          return persistImage(img);
+        }).catch(function () { toast('One photo could not be read and was skipped.'); });
+      });
+    });
+    chain.then(function () { buildThumbs(); update(); toast('🌷 Photo(s) added to your wish.'); });
+  }
+
+  function removeImage(idx) {
+    var img = images[idx];
+    images.splice(idx, 1);
+    var s = storage();
+    if (s && typeof s.deleteImage === 'function' && img) safeCall(s.deleteImage.bind(s), img.id);
+    buildThumbs(); update();
+  }
+
+  /* ---------- overlays & modal ---------- */
+  function openOverlay(themeOverride) {
+    lastFocus = document.activeElement;
+    overlayThemeOverride = themeOverride || null;
+    overlayOpened = false;
+    var theme = getTheme(overlayThemeOverride || state.themeId);
+    $('overlayTitle').textContent = theme.emoji + ' ' + theme.name + (theme.premium ? ' · Premium preview' : ' preview');
+    $('previewOverlay').hidden = false;
+    document.body.style.overflow = 'hidden';
+    renderOverlay();
+    $('overlayCloseBtn').focus();
+  }
+  function closeOverlay() {
+    $('previewOverlay').hidden = true;
+    overlayThemeOverride = null;
+    document.body.style.overflow = '';
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  var premiumTheme = null;
+  function openPremium(theme) {
+    premiumTheme = theme;
+    lastFocus = document.activeElement;
+    $('premiumTitle').textContent = theme.emoji + ' ' + theme.name + ' is premium';
+    $('premiumModal').hidden = false;
+    document.body.style.overflow = 'hidden';
+    $('premiumCloseBtn').focus();
+  }
+  function closePremium() {
+    $('premiumModal').hidden = true;
+    document.body.style.overflow = '';
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  /* ---------- export / share / copy ---------- */
+  function exportImages() {
+    return images.map(function (i) { return { id: i.id, dataUrl: i.dataUrl, name: i.name }; });
+  }
+  function filename() {
+    var base = (state.recipient.trim() || getOccasion(state.occasion).name || 'wish')
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'wish';
+    return 'wishly-' + base + '.html';
+  }
+  function guardExport() {
+    if (getTheme(state.themeId).premium) {
+      toast('👑 Premium themes can\'t be exported yet — pick a free theme to download.');
+      return false;
+    }
+    return true;
+  }
+  function download() {
+    if (!guardExport()) return;
+    var ex = exporter();
+    if (!ex || typeof ex.downloadHTML !== 'function') {
+      toast('Download is unavailable right now — the export module didn\'t load. Your draft is safe.');
+      return;
+    }
+    try {
+      var res = ex.downloadHTML(JSON.parse(JSON.stringify(state)), exportImages(), filename());
+      Promise.resolve(res).then(function () {
+        toast('⬇ Downloaded! Send the file to ' + (state.recipient.trim() || 'them') + ' anywhere.');
+      }).catch(function () { toast('Something went wrong creating the file. Please try again.'); });
+    } catch (e) { toast('Something went wrong creating the file. Please try again.'); }
+  }
+
+  function shareText() {
+    var lines = [];
+    if (state.headline.trim()) lines.push(state.headline.trim());
+    if (state.recipient.trim()) lines.push('For ' + state.recipient.trim());
+    if (state.message.trim()) lines.push(state.message.trim());
+    if (state.sender.trim()) lines.push('— ' + state.sender.trim());
+    lines.push('(Made with Wishly by BenCraft-IO)');
+    return lines.join('\n');
+  }
+
+  function share() {
+    var title = state.headline.trim() || 'A wish for you';
+    var ex = exporter();
+    var tryFileShare = function () {
+      if (!guardExport() || !ex || typeof ex.buildStandaloneHTML !== 'function' ||
+          !navigator.share || !navigator.canShare || typeof File === 'undefined') return Promise.resolve(false);
+      try {
+        return Promise.resolve(ex.buildStandaloneHTML(JSON.parse(JSON.stringify(state)), exportImages()))
+          .then(function (html) {
+            if (typeof html !== 'string' || !html) return false;
+            var file = new File([html], filename(), { type: 'text/html' });
+            if (!navigator.canShare({ files: [file] })) return false;
+            return navigator.share({ title: title, text: shareText(), files: [file] }).then(function () { return true; });
+          }).catch(function (e) { return e && e.name === 'AbortError' ? true : false; });
+      } catch (e) { return Promise.resolve(false); }
+    };
+    tryFileShare().then(function (done) {
+      if (done) return;
+      if (navigator.share) {
+        navigator.share({ title: title, text: shareText() }).catch(function (e) {
+          if (!e || e.name !== 'AbortError') copyMessage();
+        });
+      } else {
+        copyMessage();
+        toast('Sharing isn\'t supported here, so we copied the message instead. Download the file to send the full greeting.');
+      }
+    });
+  }
+
+  function copyMessage() {
+    var text = shareText();
+    var done = function () { toast('⧉ Message copied — paste it anywhere.'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { legacyCopy(text, done); });
+    } else legacyCopy(text, done);
+  }
+  function legacyCopy(text, done) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); done(); }
+    catch (e) { toast('Copy didn\'t work here — select the message text manually.'); }
+    ta.remove();
+  }
+
+  /* ---------- clear draft (two-tap confirm) ---------- */
+  var clearArmed = false, clearTimer = null;
+  function clearAll() {
+    var btn = $('clearDraftBtn');
+    if (!clearArmed) {
+      clearArmed = true;
+      btn.textContent = 'Tap again to clear everything';
+      clearTimer = setTimeout(function () { clearArmed = false; btn.textContent = 'Clear draft'; }, 3500);
+      return;
+    }
+    clearTimeout(clearTimer);
+    clearArmed = false;
+    btn.textContent = 'Clear draft';
+    state = defaultState();
+    images = [];
+    previewOpened = false;
+    var s = storage();
+    if (s) {
+      if (typeof s.clearDraft === 'function') safeCall(s.clearDraft.bind(s));
+      if (typeof s.clearImages === 'function') safeCall(s.clearImages.bind(s));
+    }
+    buildNotes(); buildThumbs(); syncForm(); update();
+    $('draftStatus').textContent = 'Draft cleared. A fresh canvas awaits ✨';
+    toast('🧹 Draft and photos cleared from this device.');
+  }
+
+  /* ---------- wire events ---------- */
+  function wire() {
+    $('creatorForm').addEventListener('submit', function (e) { e.preventDefault(); });
+    $('occasionSelect').addEventListener('change', function (e) { setOccasion(e.target.value, false); });
+
+    var bindText = function (id, key) {
+      $(id).addEventListener('input', function (e) { state[key] = e.target.value; update(); });
+    };
+    bindText('recipientInput', 'recipient');
+    bindText('senderInput', 'sender');
+    bindText('headlineInput', 'headline');
+    bindText('secretInput', 'secret');
+    $('messageInput').addEventListener('input', function (e) {
+      state.message = e.target.value; updateCharCount(); update();
+    });
+
+    $('addNoteBtn').addEventListener('click', function () {
+      if (state.notes.length >= 12) { toast('That\'s plenty of notes — 12 is the max.'); return; }
+      state.notes.push({ title: '', text: '' });
+      buildNotes(); update();
+      var inputs = $('notesList').querySelectorAll('.note-editor:last-child input');
+      if (inputs.length) inputs[0].focus();
+    });
+
+    $('imageInput').addEventListener('change', function (e) {
+      handleFiles(e.target.files);
+      e.target.value = '';
+    });
+
+    $('accentColor').addEventListener('input', function (e) {
+      state.colors.accent = e.target.value; syncPresets(); update();
+    });
+    $('bgColor').addEventListener('input', function (e) {
+      state.colors.bg = e.target.value; syncPresets(); update();
+    });
+
+    var bindAnim = function (id, key) {
+      $(id).addEventListener('change', function (e) {
+        state.animations[key] = e.target.checked;
+        if (key === 'envelope' && e.target.checked) previewOpened = false;
+        update();
+      });
+    };
+    bindAnim('animHearts', 'hearts');
+    bindAnim('animPetals', 'petals');
+    bindAnim('animStars', 'stars');
+    bindAnim('animEnvelope', 'envelope');
+    $('musicToggle').addEventListener('change', function (e) { state.music = e.target.checked; update(); });
+
+    $('fullscreenBtn').addEventListener('click', function () { openOverlay(null); });
+    $('replayBtn').addEventListener('click', function () {
+      previewOpened = false;
+      if (!state.animations.envelope) { state.animations.envelope = true; $('animEnvelope').checked = true; }
+      renderPreview(); scheduleSave();
+      $('phoneScreen').scrollTop = 0;
+    });
+    $('overlayCloseBtn').addEventListener('click', closeOverlay);
+    $('overlayReplayBtn').addEventListener('click', function () {
+      overlayOpened = false; renderOverlay(); $('overlayStage').scrollTop = 0;
+    });
+    $('previewOverlay').addEventListener('click', function (e) { if (e.target === this) closeOverlay(); });
+
+    $('premiumCloseBtn').addEventListener('click', closePremium);
+    $('premiumPreviewBtn').addEventListener('click', function () {
+      var t = premiumTheme;
+      closePremium();
+      if (t) openOverlay(t.id);
+    });
+    $('premiumModal').addEventListener('click', function (e) { if (e.target === this) closePremium(); });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      if (!$('premiumModal').hidden) closePremium();
+      else if (!$('previewOverlay').hidden) closeOverlay();
+    });
+
+    $('downloadBtn').addEventListener('click', download);
+    $('shareBtn').addEventListener('click', share);
+    $('copyBtn').addEventListener('click', copyMessage);
+    $('clearDraftBtn').addEventListener('click', clearAll);
+  }
+
+  /* ---------- init / restore ---------- */
+  function init() {
+    buildOccasionChips();
+    buildGallery();
+    buildOccasionSelect();
+    buildThemeGrid();
+    buildPresets();
+    buildNotes();
+    buildThumbs();
+    syncForm();
+    wire();
+    renderPreview();
+
+    var s = storage();
+    if (!s) {
+      $('draftStatus').textContent = 'Draft autosave is unavailable in this browser session.';
+      return;
+    }
+    var draftP = typeof s.loadDraft === 'function' ? safeCall(s.loadDraft.bind(s)) : Promise.resolve(null);
+    var imagesP = typeof s.getImages === 'function' ? safeCall(s.getImages.bind(s)) : Promise.resolve(null);
+    Promise.all([draftP, imagesP]).then(function (results) {
+      var saved = results[0], savedImages = results[1];
+      var restored = false;
+      if (saved && typeof saved === 'object' && (saved.headline || saved.message || saved.recipient)) {
+        mergeState(saved);
+        restored = true;
+      }
+      if (Array.isArray(savedImages) && savedImages.length) {
+        images = savedImages.map(normalizeImage).filter(Boolean).slice(0, MAX_IMAGES);
+        restored = restored || images.length > 0;
+      }
+      if (restored) {
+        buildNotes(); buildThumbs(); syncForm(); renderPreview();
+        $('draftStatus').textContent = '💾 Draft restored from this device — welcome back!';
+      } else {
+        $('draftStatus').textContent = 'Your draft autosaves on this device as you type.';
+      }
+    }).catch(function () {
+      $('draftStatus').textContent = 'Your draft autosaves on this device as you type.';
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

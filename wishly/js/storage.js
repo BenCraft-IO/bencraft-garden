@@ -1,0 +1,198 @@
+/* Wishly — draft (localStorage) + images (IndexedDB) storage.
+   Pure vanilla, no dependencies. Graceful in-memory fallback when
+   localStorage / IndexedDB are unavailable (private mode, file://, Node). */
+(function (global) {
+  'use strict';
+
+  var DRAFT_KEY = 'wishly-draft-v1';
+  var DB_NAME = 'wishly-db';
+  var STORE = 'images';
+
+  /* ---------- draft (localStorage, images stripped) ---------- */
+
+  var memoryDraft = null;
+
+  function stripImages(value) {
+    if (Array.isArray(value)) {
+      return value
+        .filter(function (v) { return !(typeof v === 'string' && v.indexOf('data:image') === 0); })
+        .map(stripImages);
+    }
+    if (value && typeof value === 'object') {
+      var out = {};
+      Object.keys(value).forEach(function (key) {
+        if (key === 'images' || key === 'image' || key === 'dataUrl' ||
+            key === 'photo' || key === 'photos') return;
+        var v = value[key];
+        if (typeof v === 'string' && v.indexOf('data:image') === 0) return;
+        out[key] = stripImages(v);
+      });
+      return out;
+    }
+    return value;
+  }
+
+  function ls() {
+    try {
+      var s = global.localStorage;
+      if (!s) return null;
+      var probe = '__wishly_probe__';
+      s.setItem(probe, '1');
+      s.removeItem(probe);
+      return s;
+    } catch (e) { return null; }
+  }
+
+  function saveDraft(state) {
+    var clean = stripImages(state || {});
+    memoryDraft = clean;
+    var s = ls();
+    if (s) {
+      try { s.setItem(DRAFT_KEY, JSON.stringify(clean)); } catch (e) { /* quota: keep memory copy */ }
+    }
+    return clean;
+  }
+
+  function loadDraft() {
+    var s = ls();
+    if (s) {
+      try {
+        var raw = s.getItem(DRAFT_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) { /* fall through to memory */ }
+    }
+    return memoryDraft ? JSON.parse(JSON.stringify(memoryDraft)) : null;
+  }
+
+  function clearDraft() {
+    memoryDraft = null;
+    var s = ls();
+    if (s) { try { s.removeItem(DRAFT_KEY); } catch (e) {} }
+  }
+
+  /* ---------- images (IndexedDB, in-memory fallback) ---------- */
+
+  var memoryImages = new Map(); // id -> {id, dataUrl, seq}
+  var seqCounter = 0;
+  var dbPromise = null;
+  var idbBroken = false;
+
+  function openDb() {
+    if (idbBroken || !global.indexedDB) return Promise.reject(new Error('IndexedDB unavailable'));
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function (resolve, reject) {
+      var req;
+      try { req = global.indexedDB.open(DB_NAME, 1); }
+      catch (e) { idbBroken = true; reject(e); return; }
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(STORE)) {
+          db.createObjectStore(STORE, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { idbBroken = true; dbPromise = null; reject(req.error); };
+      req.onblocked = function () { idbBroken = true; dbPromise = null; reject(new Error('IndexedDB blocked')); };
+    });
+    return dbPromise;
+  }
+
+  function tx(mode, run) {
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var t = db.transaction(STORE, mode);
+        var store = t.objectStore(STORE);
+        var req = run(store);
+        t.oncomplete = function () { resolve(req ? req.result : undefined); };
+        t.onerror = function () { reject(t.error); };
+        t.onabort = function () { reject(t.error || new Error('IndexedDB transaction aborted')); };
+      });
+    });
+  }
+
+  function toDataUrl(input) {
+    if (typeof input === 'string') return Promise.resolve(input);
+    if (input && typeof input === 'object') {
+      // Blob / File
+      if (typeof global.FileReader !== 'undefined' &&
+          typeof Blob !== 'undefined' && input instanceof Blob) {
+        return new Promise(function (resolve, reject) {
+          var reader = new global.FileReader();
+          reader.onload = function () { resolve(reader.result); };
+          reader.onerror = function () { reject(reader.error); };
+          reader.readAsDataURL(input);
+        });
+      }
+      if (typeof input.arrayBuffer === 'function') {
+        return input.arrayBuffer().then(function (buf) {
+          var bytes = new Uint8Array(buf);
+          var binary = '';
+          var chunk = 0x8000;
+          for (var i = 0; i < bytes.length; i += chunk) {
+            binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+          }
+          var type = input.type || 'image/png';
+          return 'data:' + type + ';base64,' + global.btoa(binary);
+        });
+      }
+      if (typeof input.dataUrl === 'string') return Promise.resolve(input.dataUrl);
+    }
+    return Promise.reject(new TypeError('saveImage: expected a Blob or data URL string'));
+  }
+
+  function saveImage(id, blobOrDataUrl) {
+    var key = String(id);
+    return toDataUrl(blobOrDataUrl).then(function (dataUrl) {
+      var record = { id: key, dataUrl: dataUrl, seq: Date.now() * 1000 + (seqCounter++ % 1000) };
+      memoryImages.set(key, record);
+      return tx('readwrite', function (store) { return store.put(record); })
+        .then(function () { return { id: key, dataUrl: dataUrl }; })
+        .catch(function () { return { id: key, dataUrl: dataUrl }; }); // memory fallback
+    });
+  }
+
+  function sorted(records) {
+    return records
+      .slice()
+      .sort(function (a, b) { return (a.seq || 0) - (b.seq || 0); })
+      .map(function (r) { return { id: r.id, dataUrl: r.dataUrl }; });
+  }
+
+  function getImages() {
+    return tx('readonly', function (store) { return store.getAll(); })
+      .then(function (records) {
+        if (Array.isArray(records) && records.length) return sorted(records);
+        // Empty DB but memory may hold fallback saves from this session.
+        return sorted(Array.from(memoryImages.values()));
+      })
+      .catch(function () { return sorted(Array.from(memoryImages.values())); });
+  }
+
+  function deleteImage(id) {
+    var key = String(id);
+    memoryImages.delete(key);
+    return tx('readwrite', function (store) { return store.delete(key); })
+      .then(function () { return true; })
+      .catch(function () { return true; });
+  }
+
+  function clearImages() {
+    memoryImages.clear();
+    return tx('readwrite', function (store) { return store.clear(); })
+      .then(function () { return true; })
+      .catch(function () { return true; });
+  }
+
+  global.WishlyStorage = {
+    saveDraft: saveDraft,
+    loadDraft: loadDraft,
+    clearDraft: clearDraft,
+    saveImage: saveImage,
+    getImages: getImages,
+    deleteImage: deleteImage,
+    clearImages: clearImages,
+    // exposed for tests / debugging
+    DRAFT_KEY: DRAFT_KEY,
+    DB_NAME: DB_NAME
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
